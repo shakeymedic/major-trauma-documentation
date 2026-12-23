@@ -14,6 +14,13 @@
     <meta name="apple-mobile-web-app-title" content="Trauma Tool">
     <script src="script.js" defer></script>
     <link rel="stylesheet" href="tailwind.bundle.css">
+<style id="a11y-fixes">
+/* Accessibility: text contrast of at least 4.5:1 (WCAG 2.2 AA 1.4.3) */
+.text-slate-400,.text-slate-500{color:#475569}
+.bg-slate-700 .text-slate-400,.bg-slate-800 .text-slate-400,.bg-slate-900 .text-slate-400,.bg-slate-700 .text-slate-500,.bg-slate-800 .text-slate-500,.bg-slate-900 .text-slate-500{color:#cbd5e1}
+.text-green-600{color:#15803d}
+.quick-toggle-btn{color:#0e7490}
+</style>
 </head>
 <body class="bg-slate-100 text-slate-900 antialiased pb-10">
 
@@ -155,13 +162,13 @@
                         <div>
                             <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Age</label>
                             <div class="flex items-center gap-2">
-                                <input type="number" id="age" class="w-full px-3 py-2 border border-slate-400 rounded-md text-sm font-bold">
+                                <input type="number" id="age" aria-label="Age" class="w-full px-3 py-2 border border-slate-400 rounded-md text-sm font-bold">
                                 <label class="flex items-center space-x-1 text-xs font-bold text-slate-600 bg-slate-100 px-2 py-2 border border-slate-400 rounded-md cursor-pointer hover:bg-slate-200"><input type="checkbox" id="ageEstimated" class="rounded text-blue-600 border-slate-400"><span>Est.</span></label>
                             </div>
                         </div>
                         <div>
                             <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Time of Incident</label>
-                            <input type="time" id="timeOfIncident" class="w-full px-3 py-2 border border-slate-400 rounded-md text-sm font-bold">
+                            <input type="time" id="timeOfIncident" aria-label="Time of incident" class="w-full px-3 py-2 border border-slate-400 rounded-md text-sm font-bold">
                         </div>
                     </div>
                     <div class="space-y-3 mb-4">
@@ -218,7 +225,7 @@
                         <div class="grid grid-cols-2 gap-4 mt-4 border-t border-slate-200 pt-4 mb-4">
                             <div>
                                 <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Safeguarding</label>
-                                <select id="safeguarding" class="w-full px-3 py-2 border border-slate-400 rounded-md text-sm font-medium bg-white">
+                                <select id="safeguarding" aria-label="Safeguarding" class="w-full px-3 py-2 border border-slate-400 rounded-md text-sm font-medium bg-white">
                                     <option value="No Concern">No Concern</option>
                                     <option value="Child Safeguarding Concern">Child Safeguarding Concern</option>
                                     <option value="Vulnerable Adult Concern">Vulnerable Adult Concern</option>
@@ -226,7 +233,7 @@
                             </div>
                             <div>
                                 <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Pregnancy Status</label>
-                                <select id="pregnancy" class="w-full px-3 py-2 border border-slate-400 rounded-md text-sm font-medium bg-white">
+                                <select id="pregnancy" aria-label="Pregnancy status" class="w-full px-3 py-2 border border-slate-400 rounded-md text-sm font-medium bg-white">
                                     <option value="Not Applicable">Not Applicable</option>
                                     <option value="Not Pregnant">Not Pregnant</option>
                                     <option value="Pregnant">Pregnant</option>
@@ -333,8 +340,8 @@
                     </div>
                     
                     <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 bg-slate-50 p-4 rounded-xl border border-slate-400">
-                        <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">RR (bpm) <span id="rr_trend" class="trend-arrow"></span></label><input type="number" id="breathing_rr" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-sky-500"><p id="rr_alert" class="text-xs font-bold hidden mt-1"></p></div>
-                        <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">Sats (%) <span id="sats_trend" class="trend-arrow"></span></label><input type="number" id="breathing_sats" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-sky-500"><p id="sats_alert" class="text-xs font-bold hidden mt-1"></p></div>
+                        <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">RR (bpm) <span id="rr_trend" class="trend-arrow"></span></label><input type="number" id="breathing_rr" aria-label="Respiratory rate (breaths per minute)" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-sky-500"><p id="rr_alert" class="text-xs font-bold hidden mt-1"></p></div>
+                        <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">Sats (%) <span id="sats_trend" class="trend-arrow"></span></label><input type="number" id="breathing_sats" aria-label="Oxygen saturation (%)" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-sky-500"><p id="sats_alert" class="text-xs font-bold hidden mt-1"></p></div>
                         <div class="col-span-2">
                             <label class="block text-xs font-bold text-slate-600 uppercase mb-1">Oxygen</label>
                             <div class="flex rounded-md shadow-sm w-full bg-white">
@@ -380,9 +387,9 @@
                     
                     <div class="bg-slate-50 p-4 rounded-xl border border-slate-400 mb-4">
                         <div class="grid grid-cols-3 gap-4">
-                            <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">HR (bpm) <span id="hr_trend" class="trend-arrow"></span></label><input type="number" id="circ_hr" min="20" max="300" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-red-500"><p id="hr_alert" class="text-xs font-bold hidden mt-1"></p></div>
+                            <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">HR (bpm) <span id="hr_trend" class="trend-arrow"></span></label><input type="number" id="circ_hr" aria-label="Heart rate (beats per minute)" min="20" max="300" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-red-500"><p id="hr_alert" class="text-xs font-bold hidden mt-1"></p></div>
                             <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">BP (Sys/Dia) <span id="bp_trend" class="trend-arrow"></span></label><input type="text" id="circ_bp" placeholder="120/80" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-red-500"><p id="bp_alert" class="text-xs font-bold hidden mt-1"></p></div>
-                            <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">CRT (sec)</label><input type="number" id="circ_capRefill" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-red-500"></div>
+                            <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">CRT (sec)</label><input type="number" id="circ_capRefill" aria-label="Capillary refill time (seconds)" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-red-500"></div>
                         </div>
                         <div id="calc_results" class="mt-2 text-center text-xs font-bold text-red-700 hidden">
                             </div>
@@ -614,7 +621,7 @@
                         <h3 class="text-2xl font-black text-green-700">E Exposure</h3>
                         <button type="button" id="btnNormalExposure" class="px-3 py-1 text-xs font-bold bg-green-100 text-green-800 border border-green-300 rounded hover:bg-green-200 transition">Set Normal</button>
                     </div>
-                    <div class="w-1/3 mb-3"><label class="block text-xs font-bold text-slate-600 uppercase mb-1">Temp (°C) <span id="temp_trend" class="trend-arrow"></span></label><input type="number" id="exposure_temp" step="0.1" min="28" max="44" class="w-full px-3 py-2 border border-slate-400 rounded-md text-sm font-bold"><p id="temp_alert" class="text-xs font-bold hidden mt-1"></p></div>
+                    <div class="w-1/3 mb-3"><label class="block text-xs font-bold text-slate-600 uppercase mb-1">Temp (°C) <span id="temp_trend" class="trend-arrow"></span></label><input type="number" id="exposure_temp" aria-label="Temperature (°C)" step="0.1" min="28" max="44" class="w-full px-3 py-2 border border-slate-400 rounded-md text-sm font-bold"><p id="temp_alert" class="text-xs font-bold hidden mt-1"></p></div>
                     <textarea id="exposure_notes" rows="2" class="w-full px-3 py-2 border border-slate-400 rounded-md text-sm font-medium" placeholder="Exposure notes..."></textarea>
 
                     <div class="mt-3 pt-3 border-t border-slate-200">
@@ -648,13 +655,13 @@
                             </div>
                         </div>
                         <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
-                            <div><label class="block text-[10px] uppercase text-slate-400">pH</label><input type="number" id="vbgInitial_ph" class="w-full px-1 py-1 text-sm bg-slate-600 border-slate-500 rounded text-white font-bold"></div>
-                            <div><label class="block text-[10px] uppercase text-slate-400">pCO2</label><input type="number" id="vbgInitial_pco2" class="w-full px-1 py-1 text-sm bg-slate-600 border-slate-500 rounded text-white font-bold"></div>
-                            <div><label class="block text-[10px] uppercase text-slate-400">pO2</label><input type="number" id="vbgInitial_po2" class="w-full px-1 py-1 text-sm bg-slate-600 border-slate-500 rounded text-white font-bold"></div>
-                            <div><label class="block text-[10px] uppercase text-slate-400">HCO3</label><input type="number" id="vbgInitial_hco3" class="w-full px-1 py-1 text-sm bg-slate-600 border-slate-500 rounded text-white font-bold"></div>
-                            <div><label class="block text-[10px] uppercase text-slate-400">BE</label><input type="number" id="vbgInitial_be" class="w-full px-1 py-1 text-sm bg-slate-600 border-slate-500 rounded text-white font-bold"></div>
-                            <div><label class="block text-[10px] uppercase text-slate-400">Lac</label><input type="number" id="vbgInitial_lactate" class="w-full px-1 py-1 text-sm bg-slate-600 border-slate-500 rounded text-white font-bold"></div>
-                            <div><label class="block text-[10px] uppercase text-slate-400">Ca++</label><input type="number" id="vbgInitial_ionisedCa" class="w-full px-1 py-1 text-sm bg-slate-600 border-slate-500 rounded text-white font-bold"></div>
+                            <div><label class="block text-[10px] uppercase text-slate-400">pH</label><input type="number" id="vbgInitial_ph" aria-label="Initial gas pH" class="w-full px-1 py-1 text-sm bg-slate-600 border-slate-500 rounded text-white font-bold"></div>
+                            <div><label class="block text-[10px] uppercase text-slate-400">pCO2</label><input type="number" id="vbgInitial_pco2" aria-label="Initial gas pCO2" class="w-full px-1 py-1 text-sm bg-slate-600 border-slate-500 rounded text-white font-bold"></div>
+                            <div><label class="block text-[10px] uppercase text-slate-400">pO2</label><input type="number" id="vbgInitial_po2" aria-label="Initial gas pO2" class="w-full px-1 py-1 text-sm bg-slate-600 border-slate-500 rounded text-white font-bold"></div>
+                            <div><label class="block text-[10px] uppercase text-slate-400">HCO3</label><input type="number" id="vbgInitial_hco3" aria-label="Initial gas bicarbonate" class="w-full px-1 py-1 text-sm bg-slate-600 border-slate-500 rounded text-white font-bold"></div>
+                            <div><label class="block text-[10px] uppercase text-slate-400">BE</label><input type="number" id="vbgInitial_be" aria-label="Initial gas base excess" class="w-full px-1 py-1 text-sm bg-slate-600 border-slate-500 rounded text-white font-bold"></div>
+                            <div><label class="block text-[10px] uppercase text-slate-400">Lac</label><input type="number" id="vbgInitial_lactate" aria-label="Initial gas lactate" class="w-full px-1 py-1 text-sm bg-slate-600 border-slate-500 rounded text-white font-bold"></div>
+                            <div><label class="block text-[10px] uppercase text-slate-400">Ca++</label><input type="number" id="vbgInitial_ionisedCa" aria-label="Initial gas ionised calcium" class="w-full px-1 py-1 text-sm bg-slate-600 border-slate-500 rounded text-white font-bold"></div>
                         </div>
                         <div id="gasFio2Container" class="hidden mt-3 pt-2 border-t border-slate-600">
                              <label class="block text-[10px] uppercase text-slate-400 mb-1">ABG FiO2 (%)</label>
@@ -664,7 +671,7 @@
 
                     <div id="sec-obs" class="mb-6 mt-6">
                         <h3 class="text-lg font-black text-purple-700 mb-3">Serial Observations</h3>
-                        <div class="overflow-x-auto">
+                        <div class="overflow-x-auto" tabindex="0" role="region" aria-label="Table, scroll sideways to see more">
                             <table class="w-full text-sm text-left border-collapse" id="obsTable">
                                 <thead>
                                     <tr class="bg-slate-100 border-b border-slate-300">
@@ -694,7 +701,7 @@
                         <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
                             <div>
                                 <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">RUQ</label>
-                                <select id="efast_ruq" class="w-full px-2 py-1 text-sm bg-white border border-slate-300 rounded">
+                                <select id="efast_ruq" aria-label="eFAST right upper quadrant" class="w-full px-2 py-1 text-sm bg-white border border-slate-300 rounded">
                                     <option value=""></option>
                                     <option value="Negative">Negative</option>
                                     <option value="Positive">Positive</option>
@@ -704,7 +711,7 @@
                             </div>
                             <div>
                                 <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">LUQ</label>
-                                <select id="efast_luq" class="w-full px-2 py-1 text-sm bg-white border border-slate-300 rounded">
+                                <select id="efast_luq" aria-label="eFAST left upper quadrant" class="w-full px-2 py-1 text-sm bg-white border border-slate-300 rounded">
                                     <option value=""></option>
                                     <option value="Negative">Negative</option>
                                     <option value="Positive">Positive</option>
@@ -714,7 +721,7 @@
                             </div>
                             <div>
                                 <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Pelvis</label>
-                                <select id="efast_pelvis" class="w-full px-2 py-1 text-sm bg-white border border-slate-300 rounded">
+                                <select id="efast_pelvis" aria-label="eFAST pelvis" class="w-full px-2 py-1 text-sm bg-white border border-slate-300 rounded">
                                     <option value=""></option>
                                     <option value="Negative">Negative</option>
                                     <option value="Positive">Positive</option>
@@ -724,7 +731,7 @@
                             </div>
                             <div>
                                 <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Pericardial</label>
-                                <select id="efast_pericardial" class="w-full px-2 py-1 text-sm bg-white border border-slate-300 rounded">
+                                <select id="efast_pericardial" aria-label="eFAST pericardial" class="w-full px-2 py-1 text-sm bg-white border border-slate-300 rounded">
                                     <option value=""></option>
                                     <option value="Negative">Negative</option>
                                     <option value="Positive">Positive</option>
@@ -734,7 +741,7 @@
                             </div>
                             <div>
                                 <label class="block text-[10px] font-bold text-slate-600 uppercase mb-1">Lung</label>
-                                <select id="efast_lung" class="w-full px-2 py-1 text-sm bg-white border border-slate-300 rounded">
+                                <select id="efast_lung" aria-label="eFAST lung" class="w-full px-2 py-1 text-sm bg-white border border-slate-300 rounded">
                                     <option value=""></option>
                                     <option value="Negative">Negative</option>
                                     <option value="Positive">Positive</option>
@@ -797,13 +804,13 @@
                             </div>
                         </div>
                         <div class="grid grid-cols-4 sm:grid-cols-7 gap-2">
-                            <div><label class="block text-[10px] uppercase text-slate-500">pH</label><input type="number" id="vbgSec_ph" class="w-full px-1 py-1 text-sm bg-white border-slate-300 rounded text-slate-900 font-bold"></div>
-                            <div><label class="block text-[10px] uppercase text-slate-500">pCO2</label><input type="number" id="vbgSec_pco2" class="w-full px-1 py-1 text-sm bg-white border-slate-300 rounded text-slate-900 font-bold"></div>
-                            <div><label class="block text-[10px] uppercase text-slate-500">pO2</label><input type="number" id="vbgSec_po2" class="w-full px-1 py-1 text-sm bg-white border-slate-300 rounded text-slate-900 font-bold"></div>
-                            <div><label class="block text-[10px] uppercase text-slate-500">HCO3</label><input type="number" id="vbgSec_hco3" class="w-full px-1 py-1 text-sm bg-white border-slate-300 rounded text-slate-900 font-bold"></div>
-                            <div><label class="block text-[10px] uppercase text-slate-500">BE</label><input type="number" id="vbgSec_be" class="w-full px-1 py-1 text-sm bg-white border-slate-300 rounded text-slate-900 font-bold"></div>
-                            <div><label class="block text-[10px] uppercase text-slate-500">Lac</label><input type="number" id="vbgSec_lactate" class="w-full px-1 py-1 text-sm bg-white border-slate-300 rounded text-slate-900 font-bold"></div>
-                            <div><label class="block text-[10px] uppercase text-slate-500">Ca++</label><input type="number" id="vbgSec_ionisedCa" class="w-full px-1 py-1 text-sm bg-white border-slate-300 rounded text-slate-900 font-bold"></div>
+                            <div><label class="block text-[10px] uppercase text-slate-500">pH</label><input type="number" id="vbgSec_ph" aria-label="Repeat gas pH" class="w-full px-1 py-1 text-sm bg-white border-slate-300 rounded text-slate-900 font-bold"></div>
+                            <div><label class="block text-[10px] uppercase text-slate-500">pCO2</label><input type="number" id="vbgSec_pco2" aria-label="Repeat gas pCO2" class="w-full px-1 py-1 text-sm bg-white border-slate-300 rounded text-slate-900 font-bold"></div>
+                            <div><label class="block text-[10px] uppercase text-slate-500">pO2</label><input type="number" id="vbgSec_po2" aria-label="Repeat gas pO2" class="w-full px-1 py-1 text-sm bg-white border-slate-300 rounded text-slate-900 font-bold"></div>
+                            <div><label class="block text-[10px] uppercase text-slate-500">HCO3</label><input type="number" id="vbgSec_hco3" aria-label="Repeat gas bicarbonate" class="w-full px-1 py-1 text-sm bg-white border-slate-300 rounded text-slate-900 font-bold"></div>
+                            <div><label class="block text-[10px] uppercase text-slate-500">BE</label><input type="number" id="vbgSec_be" aria-label="Repeat gas base excess" class="w-full px-1 py-1 text-sm bg-white border-slate-300 rounded text-slate-900 font-bold"></div>
+                            <div><label class="block text-[10px] uppercase text-slate-500">Lac</label><input type="number" id="vbgSec_lactate" aria-label="Repeat gas lactate" class="w-full px-1 py-1 text-sm bg-white border-slate-300 rounded text-slate-900 font-bold"></div>
+                            <div><label class="block text-[10px] uppercase text-slate-500">Ca++</label><input type="number" id="vbgSec_ionisedCa" aria-label="Repeat gas ionised calcium" class="w-full px-1 py-1 text-sm bg-white border-slate-300 rounded text-slate-900 font-bold"></div>
                         </div>
                     </div>
 
@@ -841,13 +848,13 @@
                                 <div class="grid grid-cols-2 gap-3">
                                     <div class="space-y-1">
                                         <span class="text-[10px] font-bold text-slate-600 text-center block uppercase">Left</span>
-                                        <select id="neuro_pul" class="neuro-select w-full text-xs font-bold border-slate-300 rounded"></select>
-                                        <select id="neuro_sul" class="neuro-select w-full text-xs font-medium border-slate-300 rounded"></select>
+                                        <select id="neuro_pul" aria-label="Power, left upper limb" class="neuro-select w-full text-xs font-bold border-slate-300 rounded"></select>
+                                        <select id="neuro_sul" aria-label="Sensation, left upper limb" class="neuro-select w-full text-xs font-medium border-slate-300 rounded"></select>
                                     </div>
                                     <div class="space-y-1">
                                         <span class="text-[10px] font-bold text-slate-600 text-center block uppercase">Right</span>
-                                        <select id="neuro_pur" class="neuro-select w-full text-xs font-bold border-slate-300 rounded"></select>
-                                        <select id="neuro_sur" class="neuro-select w-full text-xs font-medium border-slate-300 rounded"></select>
+                                        <select id="neuro_pur" aria-label="Power, right upper limb" class="neuro-select w-full text-xs font-bold border-slate-300 rounded"></select>
+                                        <select id="neuro_sur" aria-label="Sensation, right upper limb" class="neuro-select w-full text-xs font-medium border-slate-300 rounded"></select>
                                     </div>
                                 </div>
                             </div>
@@ -856,13 +863,13 @@
                                  <div class="grid grid-cols-2 gap-3">
                                     <div class="space-y-1">
                                         <span class="text-[10px] font-bold text-slate-600 text-center block uppercase">Left</span>
-                                        <select id="neuro_pll" class="neuro-select w-full text-xs font-bold border-slate-300 rounded"></select>
-                                        <select id="neuro_sll" class="neuro-select w-full text-xs font-medium border-slate-300 rounded"></select>
+                                        <select id="neuro_pll" aria-label="Power, left lower limb" class="neuro-select w-full text-xs font-bold border-slate-300 rounded"></select>
+                                        <select id="neuro_sll" aria-label="Sensation, left lower limb" class="neuro-select w-full text-xs font-medium border-slate-300 rounded"></select>
                                     </div>
                                     <div class="space-y-1">
                                         <span class="text-[10px] font-bold text-slate-600 text-center block uppercase">Right</span>
-                                        <select id="neuro_plr" class="neuro-select w-full text-xs font-bold border-slate-300 rounded"></select>
-                                        <select id="neuro_slr" class="neuro-select w-full text-xs font-medium border-slate-300 rounded"></select>
+                                        <select id="neuro_plr" aria-label="Power, right lower limb" class="neuro-select w-full text-xs font-bold border-slate-300 rounded"></select>
+                                        <select id="neuro_slr" aria-label="Sensation, right lower limb" class="neuro-select w-full text-xs font-medium border-slate-300 rounded"></select>
                                     </div>
                                 </div>
                             </div>
@@ -933,7 +940,7 @@
                 
                  <section class="bg-slate-800 p-5 rounded-xl shadow-md text-white">
                     <h2 class="text-lg font-bold mb-3">Problem List / Impression</h2>
-                    <textarea id="problemList" rows="5" class="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-md focus:ring-blue-500 focus:border-blue-500 text-sm text-white placeholder-slate-400"></textarea>
+                    <textarea id="problemList" aria-label="Problem list and impression" rows="5" class="w-full px-3 py-2 bg-slate-700 border border-slate-600 rounded-md focus:ring-blue-500 focus:border-blue-500 text-sm text-white placeholder-slate-400"></textarea>
                 </section>
 
                 <footer class="mt-8 py-8 text-center border-t border-slate-300">
