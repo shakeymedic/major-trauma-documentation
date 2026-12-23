@@ -1,0 +1,23 @@
+# Runs the existing browser regression tests (tools/tests/run-tests.mjs) on every pull request
+# and every change to main.
+name: Tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-24.04 # the pinned Playwright 1.56 does not support ubuntu-latest (26.04)
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: tools
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npm test
