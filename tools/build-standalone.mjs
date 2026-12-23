@@ -5,8 +5,8 @@
 //
 // The standalone file:
 //   - inlines a locally compiled Tailwind stylesheet (no CDN), the Inter font, styles.css and script.js
-//   - drops the external logo, Google Fonts link, web manifest and service-worker registration,
-//     none of which work from a local file.
+//   - drops the Google Fonts link, web manifest and service-worker registration,
+//     none of which work from a local file. The logo image is kept (alt text shows offline).
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -43,12 +43,14 @@ export function buildStandalone() {
     // Guard against a stray closing tag in the inlined script ending the <script> element early
     if (/<\/script/i.test(script)) throw new Error('build-standalone: script.js contains "</script"');
 
-    html = replaceOnce(html, /\s*<script src="https:\/\/cdn\.tailwindcss\.com"><\/script>/, '', 'Tailwind CDN script');
+    // The hosted page links a prebuilt Tailwind bundle; the standalone copy inlines a fresh build instead
+    html = replaceOnce(html, /\s*<link rel="stylesheet" href="tailwind\.bundle\.css">/, '', 'Tailwind bundle link');
     html = replaceOnce(html, /\s*<link href="https:\/\/fonts\.googleapis\.com[^>]*>/, '', 'Google Fonts link');
     html = replaceOnce(html, /\s*<link rel="manifest"[^>]*>/, '', 'manifest link');
     html = replaceOnce(html, /\s*<script src="script\.js" defer><\/script>/, '', 'script.js tag');
-    html = replaceOnce(html, /<link rel="stylesheet" href="styles\.css">/, `<style>\n${font}\n${tailwind}\n${styles}\n</style>`, 'styles.css link');
-    html = replaceOnce(html, /\s*<img src="https:\/\/iili\.io[^>]*>/, '', 'external logo');
+    // Same order as the hosted page: styles.css first, then Tailwind, so utility classes win
+    html = replaceOnce(html, /<link rel="stylesheet" href="styles\.css">/, `<style>\n${font}\n${styles}\n${tailwind}\n</style>`, 'styles.css link');
+    // The EM Evidence logo stays: offline it falls back to its alt text, so the branding is still shown
     // Remove the service-worker registration block and inline the app script in its place
     html = replaceOnce(html, /<script>\s*if\('serviceWorker' in navigator\)[\s\S]*?<\/script>/, `<script>\n${script}\n</script>`, 'service-worker block');
 
