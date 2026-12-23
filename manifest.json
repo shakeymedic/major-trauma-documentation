@@ -1,7 +1,7 @@
 {
   "name": "Major Trauma Tool",
   "short_name": "Trauma",
-  "description": "WMEBEM Major Trauma Documentation Tool",
+  "description": "EM Evidence Major Trauma Documentation Tool",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#f8fafc",
