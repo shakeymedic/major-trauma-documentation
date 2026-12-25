@@ -11,6 +11,10 @@ html { scroll-behavior: smooth; }
 input, textarea, select { border-color: #94a3b8; outline: none; transition: all 0.2s; }
 input:focus, textarea:focus, select:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.2); }
 
+/* No spinner arrows: in a narrow box they cover the middle, so a click to type recorded "-1" instead */
+input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
+input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+
 /* Rich Text Output Styles */
 .rich-output {
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -129,7 +133,21 @@ input:focus, textarea:focus, select:focus { border-color: #2563eb; box-shadow: 0
     transition: all 0.2s;
 }
 .time-btn:hover { background: #cbd5e1; }
-.time-btn.recorded { background: #dcfce7; color: #166534; border-color: #86efac; font-weight: bold; }
+
+/* Editable time that replaces a "Now" button once it has been tapped */
+.stamp-time { width: 5.75rem; min-height: 32px; padding: 2px 4px; margin-left: 4px; font-size: 0.8rem; font-weight: bold; border: 1px solid #86efac; border-radius: 4px; background: #dcfce7; color: #166534; }
+
+/* Finger-sized targets */
+.time-btn, .quick-toggle-btn { min-height: 32px; }
+.neuro-select { min-height: 40px; }
+
+.confirm-obs-btn { display: block; margin: 4px auto 0; padding: 4px 6px; min-height: 32px; font-size: 0.7rem; font-weight: 700; color: #78350f; background: #fde68a; border: 1px solid #d97706; border-radius: 4px; }
+
+/* Observation boxes stay wide enough to read a full value; the table scrolls sideways instead */
+#obsBody input { min-width: 3.75rem; }
+#obsBody input[type="time"] { min-width: 6.5rem; }
+#obsBody td:nth-child(3) input, #obsBody td:nth-child(9) input { min-width: 5.5rem; }
+#obsBody td:nth-child(10) { min-width: 9rem; }
 
 /* Nav Link Styles */
 .nav-link {
@@ -176,7 +194,7 @@ input:focus, textarea:focus, select:focus { border-color: #2563eb; box-shadow: 0
     background: transparent;
     border: none;
     border-bottom: 1px solid #d8b4fe;
-    width: 3.4rem;
+    width: 5rem;
     margin-left: 2px;
     padding: 0 2px;
 }
@@ -213,7 +231,7 @@ input:focus, textarea:focus, select:focus { border-color: #2563eb; box-shadow: 0
 @media print {
   /* Print only the two generated notes */
   body { background: white !important; padding: 0 !important; }
-  header, #form-col, #dept-clock, #undo-toast, #resume-modal, .edited-banner, button { display: none !important; }
+  header, #form-col, #dept-clock, #undo-toast, #resume-modal, #other-tab-banner, .edited-banner, button { display: none !important; }
   main { padding: 0 !important; margin: 0 !important; max-width: none !important; }
   main > .grid { display: block !important; }
   #notes-col, #notes-col > div { position: static !important; width: 100% !important; }
