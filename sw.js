@@ -1,12 +1,13 @@
-// Major Trauma Tool — Service Worker v3.4
+// Major Trauma Tool — Service Worker v3.5
 // Network-first: every load fetches the latest files when online and only falls back to the cache offline.
 // (The previous cache-first worker never re-fetched cached files, so installed users stayed on old versions.)
-const CACHE_NAME = 'trauma-tool-v3.4';
+const CACHE_NAME = 'trauma-tool-v3.5';
 const ASSETS = [
   './',
   './index.html',
   './script.js',
   './styles.css',
+  './tailwind.bundle.css',
   './manifest.json'
 ];
 

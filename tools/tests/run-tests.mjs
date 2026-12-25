@@ -212,13 +212,167 @@ await test('arrival time can be edited without being reset to now', async page =
     includes(await lineOf(page, /Arrival/), 'Patient Arrival Time: 10:00', 'edited arrival kept after clicking the field');
 });
 
-await test('Binder/KTD/Tourniquet time buttons show the recorded time', async page => {
+const timeField = sel => `${sel} + input`;
+await test('stamped times: one tap records, then only an edit can change the time', async page => {
+    const tq = '.time-btn[data-for="Tourniquet"]';
     await page.click('.time-btn[data-for="KTD"]');
-    assert(/\d\d:\d\d/.test(await page.textContent('.time-btn[data-for="KTD"]')), 'time not shown after time-button click');
+    assert(/^\d\d:\d\d$/.test(await page.inputValue(timeField('.time-btn[data-for="KTD"]'))), 'time not shown after time-button click');
     await page.click('[data-text*="Tourniquet"]');
-    assert(/\d\d:\d\d/.test(await page.textContent('.time-btn[data-for="Tourniquet"]')), 'time not shown after activating');
+    assert(!(await page.isVisible(tq)), 'Now button still there to overwrite the time');
+    await page.fill(timeField(tq), '09:15');
+    includes(await lineOf(page, /Interventions/), 'Tourniquet (@ 09:15)', 'edited time');
+    await reloadAndContinue(page);
+    assert(await page.inputValue(timeField(tq)) === '09:15', 'edited time not restored');
     await page.click('[data-text*="Tourniquet"]');
-    includes(await page.textContent('.time-btn[data-for="Tourniquet"]'), 'Now', 'time not cleared after deactivating');
+    assert(await page.isVisible(tq), 'Now button not back after deactivating');
+    for (const [btn, re] of [['#btn-ecg-now', /ECG:/], ['button[data-checkpoint="primary"]', /Review \(Primary\)/]]) {
+        await page.click(btn);
+        await page.fill(timeField(btn), '08:05');
+        includes(await lineOf(page, re), '08:05', `${btn} edited time in note`);
+    }
+});
+
+await test('TXA: time without a dose is documented, a cancelled dose leaves no time behind', async page => {
+    await page.click('#btn-txa-now');
+    includes(await lineOf(page, /TXA Given/), 'dose not recorded', 'TXA time alone');
+    await page.fill(timeField('#btn-txa-now'), '01:23');
+    await page.check('input[name="txaGiven"][value="None"]');
+    excludes(await initial(page), 'TXA Given', 'cancelled TXA');
+    await page.check('input[name="txaGiven"][value="1g"]');
+    excludes(await lineOf(page, /TXA Given/), '01:23', 'old time reused');
+    await page.check('input[name="txaGiven"][value="Other dose"]');
+    await page.fill('#txa_other', '450mg');
+    includes(await lineOf(page, /TXA Given/), '450mg', 'other dose');
+    await reloadAndContinue(page);
+    includes(await lineOf(page, /TXA Given/), '450mg', 'other dose after reload');
+    assert(await page.inputValue('#txa_other') === '450mg' && await page.isVisible('#txa_other'), 'other dose field not restored');
+});
+
+await test('TXA notices: given pre-hospital, and more than 3 hours after injury', async page => {
+    assert(!(await page.isVisible('#txa_notice')), 'notice on a blank form');
+    const ago = mins => new Date(Date.now() - mins * 60000).toTimeString().slice(0, 5);
+    await page.fill('#timeOfIncident', ago(170));
+    assert(!(await page.isVisible('#txa_notice')), 'late notice inside 3 hours');
+    await page.fill('#timeOfIncident', ago(200));
+    includes(await page.textContent('#txa_notice'), 'More than 3 hours', 'late notice');
+    await page.click('.drug-btn[data-d="TXA"]');
+    includes(await page.textContent('#txa_notice'), 'already recorded pre-hospital', 'pre-hospital notice');
+});
+
+await test('NEWS2 and adult alerts are not used under 16; NEWS2 not used in pregnancy', async page => {
+    await page.fill('#circ_hr', '140');
+    await page.fill('#circ_bp', '85/50');
+    await page.fill('#breathing_rr', '30');
+    await page.click('#btnAddObs');
+    assert(await page.isVisible('#hr_alert') && await page.isVisible('#bp_alert'), 'adult alerts missing');
+    includes(await lineOf(page, /RR 30 \| SpO2/), 'NEWS2:', 'adult NEWS2');
+    await page.fill('#age', '3');
+    for (const id of ['hr', 'bp', 'rr']) assert(!(await page.isVisible(`#${id}_alert`)), `${id} adult alert shown for a child`);
+    assert(await page.isVisible('.child-notice'), 'no explanation shown');
+    includes(await page.textContent('#news2_cell_0'), 'under 16', 'table');
+    includes(await initial(page), 'NEWS2 not calculated (under 16)', 'note');
+    await page.fill('#age', '30');
+    await page.selectOption('#pregnancy', 'Pregnant');
+    excludes(await initial(page), 'NEWS2:', 'pregnant');
+    assert(await page.isVisible('#hr_alert'), 'adult alert lost in pregnancy');
+});
+
+await test('a systolic-only BP still raises the alert and shock index', async page => {
+    await page.fill('#circ_hr', '130');
+    await page.fill('#circ_bp', '70');
+    assert(await page.isVisible('#bp_alert'), 'no hypotension alert');
+    includes(await lineOf(page, /Circulation:/), 'SI: 1.86', 'shock index');
+    excludes(await lineOf(page, /Circulation:/), 'MAP', 'MAP without a diastolic');
+});
+
+await test('blood products stay in the note if MHP is unticked', async page => {
+    await page.check('#mhp_activated');
+    await page.click('.blood-btn[data-product="rbc"]');
+    await page.uncheck('#mhp_activated');
+    includes(await initial(page), 'RBC x1', 'blood given');
+});
+
+await test('observation rows never invent oxygen status or fresh measurements', async page => {
+    await page.click('#btnAddObs');
+    includes(await lineOf(page, /^\[/), 'O2 status not recorded', 'oxygen');
+    await page.fill('#obsBody tr:nth-child(1) td:nth-child(2) input', '88');
+    await page.keyboard.press('Tab');
+    await page.click('#btnCopyLastObs');
+    includes((await initial(page)), 'not confirmed as re-measured', 'copied row');
+    await page.click('.confirm-obs-btn');
+    excludes((await initial(page)), 'not confirmed as re-measured', 'confirmed row');
+});
+
+await test('GCS: not testable components are documented without a total', async page => {
+    for (const [k, v] of [['E', '4'], ['V', 'NT'], ['M', '6']]) await page.click(`label:has(input[name="disability_gcs${k}"][value="${v}"])`);
+    includes(await lineOf(page, /Disability:/), 'E4 VNT M6 (NT = not testable, so no total)', 'GCS');
+    const before = await lineOf(page, /Disability:/);
+    await reloadAndContinue(page);
+    assert(await lineOf(page, /Disability:/) === before, 'NT lost on reload');
+});
+
+await test('tapping a selected option again clears it', async page => {
+    const tap = v => page.click(`label:has(input[name="airwayStatus"][value="${v}"])`);
+    await tap('Compromised'); await tap('Patent');
+    includes(await initial(page), 'Airway: Patent', 'changing');
+    await tap('Patent');
+    includes(await initial(page), 'Airway: Not assessed', 'clearing');
+    await page.click('.disp-btn[data-val="Mortuary"]'); await page.click('.disp-btn[data-val="Mortuary"]');
+    excludes(await secondary(page), 'Disposition', 'disposition');
+});
+
+await test('normal statements never contradict a recorded injury', async page => {
+    await page.click('#btnNormalCirc');
+    await page.click('#circ_body_findings .lr-btn[data-f="Abdomen"][data-s="Both"]');
+    excludes(await initial(page), 'abdomen SNT', 'primary note');
+    await page.click('#btnSsRemainingNormal');
+    includes(await secondary(page), 'Abdomen: Not assessed', 'injured area marked normal');
+    includes(await secondary(page), 'Head: Normocephalic', 'uninjured area');
+    includes(page.dialogs.join(' '), 'Left out', 'explanation');
+});
+
+await test('"None Given" can be undone', async page => {
+    await page.click('[data-target="circ_treatment_btns"]');
+    await page.click('#circ_treatment_btns .treat-btn[data-tx="Calcium"]');
+    await page.click('#circ_treatment_btns .treat-btn-none');
+    excludes(await initial(page), 'Calcium', 'not cleared');
+    await page.click('#undo-toast-btn');
+    includes(await initial(page), 'Calcium', 'not restored');
+    assert(await page.inputValue('#circ_treatmentGivenFree') === '', '"None" left behind');
+});
+
+await test('typed log roll findings reach the note', async page => {
+    await page.fill('#logroll_findings', 'T7 step');
+    includes(await secondary(page), 'T7 step', 'log roll');
+});
+
+await test('a recent record offers Continue first and confirms before deleting', async page => {
+    await page.fill('#age', '45');
+    await page.reload();
+    await page.waitForSelector('#initialNoteOutput b');
+    assert(await page.evaluate(() => document.activeElement.id) === 'btnResumeContinue', 'Continue is not the default');
+    page.dialogAnswer = false;
+    await page.click('#btnResumeNew');
+    assert(await page.evaluate(() => JSON.parse(localStorage.getItem('wmebem_trauma_data')).atmist.age) === '45', 'record deleted without confirmation');
+});
+
+await test('a second tab warns the first', async page => {
+    const other = await page.context().newPage();
+    await other.goto(`${BASE}/index.html`);
+    await other.fill('#age', '60');
+    await page.waitForSelector('#other-tab-banner', { state: 'visible' });
+});
+
+await test('plain copy has ordinary letters only', async page => {
+    await page.click('#copyInitialPlain');
+    await page.waitForFunction(() => document.querySelector('#copyInitialPlain').textContent.includes('Copied'));
+    includes(await page.evaluate(() => navigator.clipboard.readText()), 'PRIMARY SURVEY', 'plain text');
+});
+
+await test('everything the page needs is stored for offline use at install', async page => {
+    const sw = await readFile(join(ROOT, 'sw.js'), 'utf8');
+    const local = await page.evaluate(() => [...document.querySelectorAll('link[rel="stylesheet"], script[src], link[rel="manifest"]')].map(e => e.getAttribute('href') || e.getAttribute('src')).filter(u => !/^https?:/.test(u)));
+    for (const f of local) includes(sw, `'./${f}'`, 'missing from the offline list');
 });
 
 await test('serial obs: empty row has no NEWS2, Tab keeps focus, single-3 is Low-medium', async page => {
@@ -234,6 +388,16 @@ await test('serial obs: empty row has no NEWS2, Tab keeps focus, single-3 is Low
     await page.keyboard.type('7'); // RR 7 scores 3 on its own
     await page.keyboard.press('Tab');
     includes(await page.textContent('#news2_cell_1'), 'Low-medium', 'single-parameter 3 band');
+});
+
+await test('observation boxes show the whole value on a phone', async page => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.fill('#circ_hr', '130'); await page.fill('#circ_bp', '185/110'); await page.fill('#exposure_temp', '36.5');
+    await page.click('#btnAddObs');
+    const cut = await page.$$eval('#obsBody input:not([type="time"])', els => els.filter(e => e.value && e.scrollWidth > e.clientWidth).map(e => e.value));
+    assert(cut.length === 0, `values cut off: ${cut}`);
+    const w = await page.$eval('#obsBody td:nth-child(2) input', e => e.getBoundingClientRect().width);
+    assert(w >= 50, `heart rate box too narrow: ${w}px`);
 });
 
 await test('MAP/SI display clears when BP is cleared', async page => {
@@ -323,7 +487,7 @@ await test('print shows only the notes', async page => {
 await test('standalone file is built from the current source', async page => {
     const sa = await newPage('majortrauma-standalone.html');
     try {
-        includes(await sa.textContent('h1'), 'v3.4', 'standalone version');
+        includes(await sa.textContent('h1'), 'v3.5', 'standalone version');
         includes(await initial(sa), 'Airway: Not assessed', 'standalone uses current script');
         assert(sa.errors.length === 0, 'standalone errors: ' + sa.errors.join('; '));
     } finally { await sa.context().close(); }
