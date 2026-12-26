@@ -101,7 +101,7 @@ await test('GCS: incomplete components are flagged, not totalled', async page =>
     includes(await lineOf(page, /Disability/), 'GCS incomplete (E3 V- M-)', 'partial GCS');
     await page.click('input[name="disability_gcsV"][value="4"] + div');
     await page.click('input[name="disability_gcsM"][value="6"] + div');
-    includes(await lineOf(page, /Disability/), 'GCS 13 (E3 V4 M6)', 'full GCS');
+    includes(await lineOf(page, /Disability/), 'GCS 13/15 (E3 V4 M6)', 'full GCS');
 });
 
 await test('secondary survey: Normal must be chosen explicitly per area', async page => {
@@ -180,7 +180,7 @@ await test('Set Normal never deletes treatments, oxygen, interventions or glucos
     includes(n, 'Mannitol', 'disability treatment kept');
     includes(n, 'C-Spine: Collar', 'collar kept');
     includes(n, 'Airway: Patent. No adjuncts.', 'normal airway wording (no "maintained with adjuncts")');
-    includes(n, 'GCS 15 (E4 V5 M6)', 'normal disability');
+    includes(n, 'GCS 15/15 (E4 V5 M6)', 'normal disability');
 });
 
 await test('Set Normal asks before overwriting positive findings', async page => {
@@ -265,7 +265,7 @@ await test('NEWS2 and adult alerts are not used under 16; NEWS2 not used in preg
     await page.fill('#breathing_rr', '30');
     await page.click('#btnAddObs');
     assert(await page.isVisible('#hr_alert') && await page.isVisible('#bp_alert'), 'adult alerts missing');
-    includes(await lineOf(page, /RR 30 \| SpO2/), 'NEWS2:', 'adult NEWS2');
+    includes(await lineOf(page, /RR 30 \| SpO2/), 'NEWS2 (Scale 1):', 'adult NEWS2');
     await page.fill('#age', '3');
     for (const id of ['hr', 'bp', 'rr']) assert(!(await page.isVisible(`#${id}_alert`)), `${id} adult alert shown for a child`);
     assert(await page.isVisible('.child-notice'), 'no explanation shown');
@@ -273,7 +273,7 @@ await test('NEWS2 and adult alerts are not used under 16; NEWS2 not used in preg
     includes(await initial(page), 'NEWS2 not calculated (under 16)', 'note');
     await page.fill('#age', '30');
     await page.selectOption('#pregnancy', 'Pregnant');
-    excludes(await initial(page), 'NEWS2:', 'pregnant');
+    excludes(await initial(page), 'NEWS2 (Scale 1)', 'pregnant');
     assert(await page.isVisible('#hr_alert'), 'adult alert lost in pregnancy');
 });
 
@@ -703,7 +703,7 @@ await test('B11: impossible observations are flagged and not scored', async page
     await page.click('#btnAddObs');
     for (const [col, v] of Object.entries(row)) await page.fill(obsInput(1, col), v);
     await page.selectOption('#obsBody select', 'Air');
-    excludes(await initial(page), 'NEWS2: ', 'scored');
+    excludes(await initial(page), 'NEWS2 (Scale 1)', 'scored');
     includes(await initial(page), 'NEWS2 not calculated (check SpO2, GCS)', 'note');
     includes(await page.textContent('#news2_cell_0'), 'Check SpO2, GCS', 'table');
     assert(await page.getAttribute(obsInput(1, 5), 'aria-invalid') === 'true' && await page.getAttribute(obsInput(1, 2), 'aria-invalid') !== 'true', 'invalid field not marked');
@@ -713,7 +713,7 @@ await test('B11: impossible observations are flagged and not scored', async page
         includes(await page.textContent('#news2_cell_0'), 'Check', `column ${col} = ${bad}`);
         await page.fill(obsInput(1, col), good); await page.keyboard.press('Tab');
     }
-    includes(await initial(page), 'NEWS2: 0 - Low', 'scored once corrected');
+    includes(await initial(page), 'NEWS2 (Scale 1): 0 - Low', 'scored once corrected');
     assert(await page.getAttribute(obsInput(1, 5), 'aria-invalid') === null, 'flag not cleared');
 });
 
@@ -854,6 +854,61 @@ await test('B22: shock index colour uses the exact ratio', async page => {
     includes(r, '#b45309', 'just under 1'); includes(r, '0.995', 'shown so the colour makes sense');
     includes(await si('70', '100'), 'SI: 0.70 color:#b45309', 'exactly 0.7');
     includes(await si('100', '100'), 'SI: 1.00 color:#dc2626', 'exactly 1');
+});
+
+// --- Clinical wording from docs/perplexity-clinical-fixes.md (the finding id is in each test name) ---
+await test('C01: the TXA prompt separates bleeding from head injury, with a dose per kg and a maximum', async page => {
+    const t = await page.textContent('#sec-mhp');
+    for (const s of ['active or suspected bleeding', 'not more than 3 h after injury unless hyperfibrinolysis', 'GCS 12 or less and no active extracranial bleeding suspected: consider', 'within 2 h of injury, before imaging', '2 g if 16 or over', '15–30 mg/kg (max 2 g) if under 16']) includes(t, s, 'TXA prompt');
+});
+
+await test('C02: calcium is a check, not a standing instruction to give it', async page => {
+    const t = await page.textContent('#sec-mhp');
+    includes(t, 'CHECK FOR HYPOCALCAEMIA', 'standing prompt');
+    excludes(t, '& CALCIUM', 'standing instruction');
+    excludes(t, 'CONSIDER CALCIUM', 'old reminder');
+    await page.check('#mhp_activated');
+    await page.click('.blood-btn[data-product="rbc"]');
+    assert(!(await page.isVisible('#calciumReminder')), 'reminder at 1 unit');
+    await page.click('.blood-btn[data-product="ffp"]');
+    assert(await page.isVisible('#calciumReminder'), 'no reminder at 2 units');
+    includes(await page.textContent('#calciumReminder'), 'CHECK IONISED CALCIUM', 'reminder');
+});
+
+await test('C03 and C04: NEWS2 states Scale 1 and how GCS is scored, on screen and in the note', async page => {
+    const t = await page.textContent('#sec-obs');
+    for (const s of ['NEWS2 (Scale 1)', 'Do not use this score if Scale 2 has been prescribed', 'GCS below 15 scores 3', 'Confusion confirmed as usual for the patient should not score']) includes(t, s, 'table');
+    const caption = 'NEWS2 uses SpO2 Scale 1. GCS below 15 is scored as new confusion';
+    await page.click('#btnAddObs');
+    excludes(await initial(page), caption, 'nothing scored yet');
+    const row = { 2: '80', 3: '120/80', 4: '16', 5: '98', 7: '37', 8: '15' };
+    for (const [col, v] of Object.entries(row)) await page.fill(obsInput(1, col), v);
+    await page.selectOption('#obsBody select', 'O2');
+    includes(await initial(page), 'NEWS2 (Scale 1): 2 - Low', 'scoring unchanged');
+    includes(await initial(page), caption, 'note');
+    await page.fill(obsInput(1, 8), '14');
+    includes(await initial(page), 'NEWS2 (Scale 1): 5 - Medium', 'scoring unchanged');
+    await page.fill('#age', '3');
+    excludes(await initial(page), caption, 'not used under 16');
+});
+
+await test('C05: serial observations are labelled a summary and GCS is out of 15', async page => {
+    const t = await page.textContent('#sec-obs');
+    for (const s of ['not a neurological observation chart', 'E, V and M with the GCS out of 15', 'limb movements']) includes(t, s, 'table');
+    await page.click('#btnAddObs');
+    excludes(await lineOf(page, /^\[/), '/15', 'blank GCS');
+    await page.fill(obsInput(1, 8), '13');
+    includes(await lineOf(page, /^\[/), 'GCS 13/15', 'note');
+});
+
+await test('C06: a child sees that the GCS options use adult wording', async page => {
+    const notice = page.locator('.child-notice', { hasText: 'GCS options' });
+    assert(!(await notice.isVisible()), 'shown before an age is entered');
+    for (const [age, shown] of [['1', true], ['15', true], ['16', false]]) {
+        await page.fill('#age', age);
+        assert(await notice.isVisible() === shown, `age ${age}: notice should be ${shown}`);
+    }
+    includes(await notice.textContent(), 'grimace alternative to the verbal score', 'notice');
 });
 
 await browser.close();

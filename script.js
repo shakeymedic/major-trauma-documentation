@@ -1254,7 +1254,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const gcsTot = gcsTotal(d);
         const anyGcs = [d.gcsE, d.gcsV, d.gcsM].some(v => v !== '' && v !== undefined && v !== null);
         const allGcs = [d.gcsE, d.gcsV, d.gcsM].every(v => v !== '' && v !== undefined && v !== null);
-        const gcsStr = gcsTot !== null ? `${gcsTot} (E${d.gcsE} V${d.gcsV} M${d.gcsM})`
+        const gcsStr = gcsTot !== null ? `${gcsTot}/15 (E${d.gcsE} V${d.gcsV} M${d.gcsM})`
             : allGcs ? `E${d.gcsE} V${d.gcsV} M${d.gcsM} (NT = not testable, so no total)`
             : (anyGcs ? `incomplete (E${d.gcsE === '' ? '-' : d.gcsE} V${d.gcsV === '' ? '-' : d.gcsV} M${d.gcsM === '' ? '-' : d.gcsM})` : NA);
         h += `${B('Disability:')} AVPU ${d.avpu ? esc(d.avpu) : NA} | GCS ${gcsStr}.<br>`;
@@ -1274,13 +1274,14 @@ document.addEventListener('DOMContentLoaded', () => {
         if (p.obs.length > 0) {
             h += `<br>${B('Serial Observations:')}<br>`;
             if(news2Exclusion()) h += `NEWS2 not calculated (${news2Exclusion()}).<br>`;
+            else if(p.obs.some(o => calcNews2(o)?.total !== undefined)) h += `NEWS2 uses SpO2 Scale 1. GCS below 15 is scored as new confusion or reduced consciousness.<br>`;
             const dash = (v) => (v !== '' && v !== undefined && v !== null) ? esc(v) : '-';
             p.obs.forEach(o => {
-                let obsLine = `[${dash(o.time)}] HR ${dash(o.hr)} | BP ${dash(o.bp)} | RR ${dash(o.rr)} | SpO2 ${o.spo2 ? esc(o.spo2) + '%' : '-'} (${o.onO2 === true ? 'O2' : (o.onO2 === false ? 'Air' : 'O2 status not recorded')}) | Temp ${o.temp ? esc(o.temp) + '°C' : '-'} | GCS ${dash(o.gcs)}`;
+                let obsLine = `[${dash(o.time)}] HR ${dash(o.hr)} | BP ${dash(o.bp)} | RR ${dash(o.rr)} | SpO2 ${o.spo2 ? esc(o.spo2) + '%' : '-'} (${o.onO2 === true ? 'O2' : (o.onO2 === false ? 'Air' : 'O2 status not recorded')}) | Temp ${o.temp ? esc(o.temp) + '°C' : '-'} | GCS ${dash(o.gcs)}${o.gcs ? '/15' : ''}`;
                 if(o.pupils) obsLine += ` | Pupils ${esc(o.pupils)}`;
                 const news = news2Exclusion() ? null : calcNews2(o);
                 if(news && news.invalid) obsLine += ` | ${B(`NEWS2 not calculated (check ${news.invalid.join(', ')})`)}`;
-                else if(news) obsLine += ` | ${B(`NEWS2: ${news.total}${news.partial ? ' (partial)' : ''} - ${news.band}`)}`;
+                else if(news) obsLine += ` | ${B(`NEWS2 (Scale 1): ${news.total}${news.partial ? ' (partial)' : ''} - ${news.band}`)}`;
                 if(o.copiedFrom) obsLine += ` | ${B(`Copied from ${esc(o.copiedFrom)}, not confirmed as re-measured`)}`;
                 h += obsLine + `<br>`;
             });
