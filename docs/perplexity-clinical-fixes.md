@@ -54,3 +54,7 @@ The B findings (B01 to B22) are software faults outside this task and are covere
 - **Layout:** the changed cards were viewed in the standalone file at 1400 px and 360 px. No new sideways overflow. At 360 px the page was already 7 px too wide before these changes.
 - **Not available:** the BNF page was blocked outside the UK, so no change relies on it.
 - **Version number:** left at v3.5.
+
+## Source check by Claude (26 Dec 2026)
+
+Every cited source was read before publishing, and every change matches: NICE NG39 1.5.4 to 1.5.5 and NICE NG232 1.3.17 (head injury TXA: GCS 12 or less, no active extracranial bleeding, 2 g if 16 or over, 15–30 mg/kg max 2 g under 16, within 2 h, before imaging), RCUK Adult QRH 2024 ("Check for hypocalcaemia"), RCP NEWS2 2017 recommendations 26 to 30 and 2020 additional guidance (new confusion including any acute reduction in GCS scores 3; Scale 2 only for confirmed hypercapnic respiratory failure), NICE NG232 1.3.1 to 1.3.4, and the GCS FAQ (modified verbal assessment in young children). The BSH 2022 page could not be opened, but the calcium wording rests on the RCUK QRH and local protocol. Nothing dropped.
