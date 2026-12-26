@@ -43,7 +43,7 @@
     </div>
 
     <div id="other-tab-banner" role="alert" class="hidden fixed bottom-0 inset-x-0 z-[118] bg-red-700 text-white px-4 py-3 text-sm font-bold flex flex-wrap items-center justify-center gap-3">
-        <span>This record has been changed in another tab. Using both will lose entries.</span>
+        <span>This record has been changed in another tab. Entries made here are no longer being saved.</span>
         <button type="button" id="btnOtherTabReload" class="px-3 py-2 bg-white text-red-700 rounded font-black">Load the latest here</button>
     </div>
 
@@ -392,7 +392,7 @@
                     </div>
                     
                     <div class="bg-slate-50 p-4 rounded-xl border border-slate-400 mb-4">
-                        <div class="grid grid-cols-3 gap-4">
+                        <div class="vitals-grid grid grid-cols-3 gap-4">
                             <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">HR (bpm) <span id="hr_trend" class="trend-arrow"></span></label><input type="number" id="circ_hr" aria-label="Heart rate (beats per minute)" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-red-500"><p id="hr_alert" class="text-xs font-bold hidden mt-1"></p></div>
                             <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">BP (Sys/Dia) <span id="bp_trend" class="trend-arrow"></span></label><input type="text" id="circ_bp" placeholder="120/80" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-red-500"><p id="bp_alert" class="text-xs font-bold hidden mt-1"></p></div>
                             <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">CRT (sec)</label><input type="number" id="circ_capRefill" aria-label="Capillary refill time (seconds)" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-red-500"></div>

@@ -96,7 +96,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .quick-toggle-btn { font-size: 0.65rem; font-weight: 700; color: #0891b2; background: none; border: none; padding: 2px 4px; text-transform: uppercase; letter-spacing: 0.02em; cursor: pointer; }
 .quick-toggle-btn:hover { text-decoration: underline; }
 
-.trend-arrow { font-size: 0.9rem; font-weight: 800; margin-left: 2px; }
+.trend-arrow { font-size: 0.9rem; font-weight: 800; margin-left: 2px; white-space: nowrap; }
 
 #undo-toast { animation: undo-toast-in 0.15s ease-out; }
 @keyframes undo-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
@@ -116,6 +116,9 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
     border-color: #fca5a5;
     font-weight: 800;
 }
+
+/* The checkbox itself is visually hidden, so keyboard focus is shown on its label */
+.tag-checkbox:focus-visible + span { outline: 3px solid #2563eb; outline-offset: 2px; }
 
 /* Time Button */
 .time-btn {
@@ -148,6 +151,11 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 #obsBody input[type="time"] { min-width: 6.5rem; }
 #obsBody td:nth-child(3) input, #obsBody td:nth-child(9) input { min-width: 5.5rem; }
 #obsBody td:nth-child(10) { min-width: 9rem; }
+
+#obsBody input[aria-invalid="true"] { border-color: #b91c1c; background: #fef2f2; }
+
+/* On a small phone a third of the row is too narrow for a full BP, so capillary refill moves to the next line */
+@media (max-width: 540px) { #sec-circulation .vitals-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 0.5rem; } }
 
 /* Nav Link Styles */
 .nav-link {

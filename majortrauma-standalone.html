@@ -104,7 +104,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 .quick-toggle-btn { font-size: 0.65rem; font-weight: 700; color: #0891b2; background: none; border: none; padding: 2px 4px; text-transform: uppercase; letter-spacing: 0.02em; cursor: pointer; }
 .quick-toggle-btn:hover { text-decoration: underline; }
 
-.trend-arrow { font-size: 0.9rem; font-weight: 800; margin-left: 2px; }
+.trend-arrow { font-size: 0.9rem; font-weight: 800; margin-left: 2px; white-space: nowrap; }
 
 #undo-toast { animation: undo-toast-in 0.15s ease-out; }
 @keyframes undo-toast-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
@@ -124,6 +124,9 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
     border-color: #fca5a5;
     font-weight: 800;
 }
+
+/* The checkbox itself is visually hidden, so keyboard focus is shown on its label */
+.tag-checkbox:focus-visible + span { outline: 3px solid #2563eb; outline-offset: 2px; }
 
 /* Time Button */
 .time-btn {
@@ -156,6 +159,11 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
 #obsBody input[type="time"] { min-width: 6.5rem; }
 #obsBody td:nth-child(3) input, #obsBody td:nth-child(9) input { min-width: 5.5rem; }
 #obsBody td:nth-child(10) { min-width: 9rem; }
+
+#obsBody input[aria-invalid="true"] { border-color: #b91c1c; background: #fef2f2; }
+
+/* On a small phone a third of the row is too narrow for a full BP, so capillary refill moves to the next line */
+@media (max-width: 540px) { #sec-circulation .vitals-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); gap: 0.5rem; } }
 
 /* Nav Link Styles */
 .nav-link {
@@ -345,7 +353,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
     </div>
 
     <div id="other-tab-banner" role="alert" class="hidden fixed bottom-0 inset-x-0 z-[118] bg-red-700 text-white px-4 py-3 text-sm font-bold flex flex-wrap items-center justify-center gap-3">
-        <span>This record has been changed in another tab. Using both will lose entries.</span>
+        <span>This record has been changed in another tab. Entries made here are no longer being saved.</span>
         <button type="button" id="btnOtherTabReload" class="px-3 py-2 bg-white text-red-700 rounded font-black">Load the latest here</button>
     </div>
 
@@ -694,7 +702,7 @@ input[type="number"]::-webkit-inner-spin-button, input[type="number"]::-webkit-o
                     </div>
                     
                     <div class="bg-slate-50 p-4 rounded-xl border border-slate-400 mb-4">
-                        <div class="grid grid-cols-3 gap-4">
+                        <div class="vitals-grid grid grid-cols-3 gap-4">
                             <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">HR (bpm) <span id="hr_trend" class="trend-arrow"></span></label><input type="number" id="circ_hr" aria-label="Heart rate (beats per minute)" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-red-500"><p id="hr_alert" class="text-xs font-bold hidden mt-1"></p></div>
                             <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">BP (Sys/Dia) <span id="bp_trend" class="trend-arrow"></span></label><input type="text" id="circ_bp" placeholder="120/80" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-red-500"><p id="bp_alert" class="text-xs font-bold hidden mt-1"></p></div>
                             <div><label class="block text-xs font-bold text-slate-600 uppercase mb-1">CRT (sec)</label><input type="number" id="circ_capRefill" aria-label="Capillary refill time (seconds)" class="w-full text-xl font-mono font-black px-2 py-2 border border-slate-400 rounded text-center focus:ring-red-500"></div>
@@ -1320,7 +1328,7 @@ document.addEventListener('DOMContentLoaded', () => {
         _manualEdits: { initial: null, secondary: null },
         zero: { self: false, leader: false, roles: false, brief: false, env: false, ppe: false, notes: '' },
         arrival: { time: '', at: '', specialties: [] },
-        atmist: { paramedicHandover: '', age: '', ageEst: false, time: '', mech: '', inj: '', signs: '', phTreatments: [], phTreatmentsFree: '', phDrugs: [], phDrugsFree: '', safeguarding: 'No Concern', pregnancy: 'Not Applicable' },
+        atmist: { paramedicHandover: '', age: '', ageEst: false, time: '', at: '', mech: '', inj: '', signs: '', phTreatments: [], phTreatmentsFree: '', phDrugs: [], phDrugsFree: '', safeguarding: 'No Concern', pregnancy: 'Not Applicable' },
         prehosp: { notes: '', history: {a:'', m:'', p:'', l:'', e:''} },
         airway: { status: '', rsi: false, rsiData: {size:'', length:'', grade:'', etco2:'', drugs:''}, adjuncts: [], collar: false, blocks: false, traumaMat: false, notes: '', treatmentGiven: [], treatmentGivenFree: '' },
         breathing: { rr: '', sats: '', o2: '', fio2: '', findings: [], notes: '', treatmentGiven: [], treatmentGivenFree: '' },
@@ -1343,6 +1351,7 @@ document.addEventListener('DOMContentLoaded', () => {
         },
         neuroExam: { pul: '', sul: '', pur: '', sur: '', pll: '', sll: '', plr: '', slr: '' },
         definitive: { furtherImaging: false, furtherImagingDetails: '', tetanus: false, meds: [], disposition: '', plan: '' },
+        eventAt: {}, // date and time of each timed event, so a stay of more than 12 hours is measured correctly
         problemList: ''
     };
 
@@ -1361,8 +1370,21 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const BREATHING_OPTS = ['Chest Wall Injury', 'Sucking Chest Wound', 'Flail Segment', 'Surgical Emphysema', 'Crepitus', 'Bruising', 'Deformity', 'Reduced Expansion'];
     const BODY_REGION_OPTS = ['Scalp', 'Face', 'Chest', 'Abdomen', 'Pelvis', 'Back', 'Arms', 'Legs', 'Open Wounds'];
+    // Primary survey site -> secondary survey areas it affects
+    const INJURY_AREAS = { Scalp: ['head'], Face: ['face'], Chest: ['chest'], Abdomen: ['abdo'], Pelvis: ['pelvis'], Back: ['back'], Arms: ['limbs', 'hands'], Legs: ['limbs'] };
     const CANNED_CIRC = 'No external bleeding, abdomen SNT, pelvis symmetrical and appears stable, no long bone deformity.';
     const CANNULA_SIZES = ['14G (Orange)', '16G (Grey)', '18G (Green)', '20G (Pink)', '22G (Blue)'];
+
+    // Serial observation values that cannot be real (percentage over 100, GCS outside 3-15, negative numbers)
+    const OBS_LABELS = { hr: 'HR', bp: 'BP', rr: 'RR', spo2: 'SpO2', gcs: 'GCS' };
+    function invalidObs(o) {
+        const bad = {
+            hr: v => v < 0, bp: v => v < 0, rr: v => v < 0,
+            spo2: v => v < 0 || v > 100,
+            gcs: v => v < 3 || v > 15 || !Number.isInteger(v)
+        };
+        return Object.keys(bad).filter(k => { const v = parseFloat(o[k]); return !isNaN(v) && bad[k](v); });
+    }
 
     // --- NEWS2 (National Early Warning Score 2) ---
     // Scored on Scale 1 (standard SpO2 targets, no hypercapnic respiratory failure risk assumed).
@@ -1374,6 +1396,10 @@ document.addEventListener('DOMContentLoaded', () => {
         const sys = parseFloat(sysBpStr);
         const gcs = parseFloat(o.gcs);
         const parts = {};
+
+        // An impossible value is a typing error: give no score at all until it is corrected
+        const invalid = invalidObs(o);
+        if (invalid.length) return { invalid: invalid.map(k => OBS_LABELS[k]) };
 
         if (!isNaN(rr)) {
             if (rr <= 8) parts.rr = 3;
@@ -1495,19 +1521,42 @@ document.addEventListener('DOMContentLoaded', () => {
         else if(diff > 720) diff -= 1440;
         return diff;
     }
-    function elapsedStr(arrival, event) {
-        const mins = minutesBetween(arrival, event);
+    // Records the date of each timed event when its time is entered. Times already in a record saved before
+    // dates were kept have an unknown date, so they still use the nearest interpretation.
+    function dateEvents(loading) {
+        const c = patientData.circulation, cp = patientData.checkpoints, at = patientData.eventAt;
+        const times = { txa: c.txaTime, binder: c.binderTime, ktd: c.ktdTime, tourniquet: c.tourniquetTime, mhp: patientData.mhp.time, ecg: patientData.ecg.time, primary: cp.primary.time, secondary: cp.secondary.time };
+        Object.entries(times).forEach(([k, t]) => {
+            if(!t) delete at[k];
+            else if(!at[k] || at[k].time !== t) at[k] = { time: t, at: loading ? '' : latestDateAt(t).toISOString() };
+        });
+    }
+    function elapsedStr(key, event) {
+        const a = patientData.arrival, e = patientData.eventAt[key];
+        const mins = a.at && e && e.at ? Math.round((new Date(e.at) - new Date(a.at)) / 60000) : minutesBetween(a.time, event);
         if(mins === null) return '';
         return mins < 0 ? ` (${Math.abs(mins)}min before arrival)` : ` (+${mins}min)`;
     }
 
     // --- LOCAL STORAGE & RESTORE ---
     let suppressSave = false; // set while clearing the record so nothing is written back before reload
+    let lastStored = null; // the record exactly as this tab last read or wrote it
+    let unsavedEdits = false;
+    // Another tab has changed or cleared the record since, so writing here could overwrite a different patient
+    const storedElsewhere = () => _storage.getItem(STORAGE_KEY) !== lastStored;
     function saveState() {
         if(suppressSave) return;
         patientData._savedAt = new Date().toISOString();
         try {
-            _storage.setItem(STORAGE_KEY, JSON.stringify(patientData));
+            if(storedElsewhere()) {
+                unsavedEdits = true;
+                getEl('other-tab-banner').classList.remove('hidden');
+                showSaveStatus(false);
+                return;
+            }
+            const json = JSON.stringify(patientData);
+            _storage.setItem(STORAGE_KEY, json);
+            lastStored = json;
             showSaveStatus(!_storage.unsaved);
         } catch(e) { showSaveStatus(false); }
     }
@@ -1518,7 +1567,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     function clearRecordAndReload() {
         suppressSave = true;
-        _storage.removeItem(STORAGE_KEY);
+        if(!storedElsewhere()) _storage.removeItem(STORAGE_KEY); // never delete a record this tab has not seen
         location.reload();
     }
 
@@ -1535,7 +1584,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function loadState() {
-        const saved = _storage.getItem(STORAGE_KEY);
+        const saved = lastStored = _storage.getItem(STORAGE_KEY);
         if (saved) {
             try {
                 const parsed = JSON.parse(saved);
@@ -1853,6 +1902,13 @@ document.addEventListener('DOMContentLoaded', () => {
         if(btn) btn.classList.toggle('active', !!(patientData.secondary[areaId] && patientData.secondary[areaId].normal));
     }
 
+    // A finding recorded after an area was marked Normal replaces the normal statement, as ticking an abnormal tag does
+    function dropNormal(areaIds) {
+        (areaIds || []).forEach(id => { patientData.secondary[id].normal = false; updateSsNormalBtn(id); });
+    }
+    const isNeuroDeficit = v => !!v && v !== '5/5' && v !== 'Intact';
+    const neuroAreas = key => key[1] === 'u' ? ['limbs', 'hands'] : ['limbs']; // keys: p/s, upper/lower, l/r
+
     function toggleAccessBtn(txtPart, active) {
         const btn = document.querySelector(`[data-text*="${txtPart}"]`);
         if(btn) {
@@ -2019,6 +2075,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const excluded = news2Exclusion();
         if(excluded) return `<span class="text-xs font-bold text-slate-600">Not used: ${excluded}</span>`;
         const news = calcNews2(o);
+        if(news && news.invalid) return `<span class="text-xs font-bold text-red-700">Check ${news.invalid.join(', ')}</span>`;
         return news ? `<span class="news2-badge ${news.colorClass}">${news.total}${news.partial ? '*' : ''} ${news.band}</span>` : `<span class="text-slate-300 text-xs">\u2014</span>`;
     }
     function renderObs() {
@@ -2027,20 +2084,31 @@ document.addEventListener('DOMContentLoaded', () => {
         patientData.obs.forEach((o, i) => {
             const tr = document.createElement('tr');
             tr.className = `border-b border-slate-200 ${o.copiedFrom ? 'bg-yellow-50' : 'bg-white'}`;
+            const n = `Observation ${i + 1}`;
+            // Saved on every keystroke (oninput), so a value is not lost if the page closes before the box is left
+            const box = (key, type, name, extra = '') => `<td class="p-2"><input type="${type}" data-key="${key}" aria-label="${n} ${name}" class="w-full px-2 py-1 text-sm border border-slate-300 rounded" value="${esc(o[key] ?? '')}" oninput="updateObs(${i}, '${key}', this.value)"${extra}></td>`;
             tr.innerHTML = `
-                <td class="p-2"><input type="time" class="w-full px-2 py-1 text-sm border border-slate-300 rounded" value="${esc(o.time)}" onchange="updateObs(${i}, 'time', this.value)"></td>
-                <td class="p-2"><input type="number" class="w-full px-2 py-1 text-sm border border-slate-300 rounded" value="${esc(o.hr)}" onchange="updateObs(${i}, 'hr', this.value)"></td>
-                <td class="p-2"><input type="text" class="w-full px-2 py-1 text-sm border border-slate-300 rounded" value="${esc(o.bp)}" onchange="updateObs(${i}, 'bp', this.value)"></td>
-                <td class="p-2"><input type="number" class="w-full px-2 py-1 text-sm border border-slate-300 rounded" value="${esc(o.rr)}" onchange="updateObs(${i}, 'rr', this.value)"></td>
-                <td class="p-2"><input type="number" class="w-full px-2 py-1 text-sm border border-slate-300 rounded" value="${esc(o.spo2)}" onchange="updateObs(${i}, 'spo2', this.value)"></td>
-                <td class="p-2"><select aria-label="Oxygen" class="min-w-[4rem] px-1 py-1 text-sm border border-slate-300 rounded bg-white" onchange="updateObs(${i}, 'onO2', this.value === '' ? '' : this.value === 'O2')"><option value="">?</option><option value="Air" ${o.onO2===false?'selected':''}>Air</option><option value="O2" ${o.onO2===true?'selected':''}>O2</option></select></td>
-                <td class="p-2"><input type="number" step="0.1" class="w-full px-2 py-1 text-sm border border-slate-300 rounded" value="${esc(o.temp||'')}" onchange="updateObs(${i}, 'temp', this.value)"></td>
-                <td class="p-2"><input type="number" class="w-full px-2 py-1 text-sm border border-slate-300 rounded" value="${esc(o.gcs)}" onchange="updateObs(${i}, 'gcs', this.value)"></td>
-                <td class="p-2"><input type="text" class="w-full px-2 py-1 text-sm border border-slate-300 rounded" placeholder="L/R" value="${esc(o.pupils||'')}" onchange="updateObs(${i}, 'pupils', this.value)"></td>
+                <td class="p-2"><input type="time" aria-label="${n} time" class="w-full px-2 py-1 text-sm border border-slate-300 rounded" value="${esc(o.time)}" oninput="if(this.value) updateObs(${i}, 'time', this.value)" onchange="updateObs(${i}, 'time', this.value)"></td>
+                ${box('hr', 'number', 'heart rate')}
+                ${box('bp', 'text', 'blood pressure')}
+                ${box('rr', 'number', 'respiratory rate')}
+                ${box('spo2', 'number', 'oxygen saturation')}
+                <td class="p-2"><select aria-label="${n} oxygen" class="min-w-[4rem] px-1 py-1 text-sm border border-slate-300 rounded bg-white" onchange="updateObs(${i}, 'onO2', this.value === '' ? '' : this.value === 'O2')"><option value="">?</option><option value="Air" ${o.onO2===false?'selected':''}>Air</option><option value="O2" ${o.onO2===true?'selected':''}>O2</option></select></td>
+                ${box('temp', 'number', 'temperature', ' step="0.1"')}
+                ${box('gcs', 'number', 'GCS')}
+                ${box('pupils', 'text', 'pupils', ' placeholder="L/R"')}
                 <td class="p-2 text-center"><span id="news2_cell_${i}">${news2Html(o)}</span>${o.copiedFrom ? `<button type="button" class="confirm-obs-btn" onclick="confirmObs(${i})">Copied from ${esc(o.copiedFrom)}. Tap once checked</button>` : ''}</td>
-                <td class="p-2 text-center"><button class="text-red-500 hover:text-red-700 font-bold" onclick="removeObs(${i})">&times;</button></td>
+                <td class="p-2 text-center"><button type="button" aria-label="Remove observation ${i + 1}" class="text-red-500 hover:text-red-700 font-bold" onclick="removeObs(${i})">&times;</button></td>
             `;
             tbody.appendChild(tr);
+            markInvalidObs(i);
+        });
+    }
+    function markInvalidObs(index) {
+        const invalid = invalidObs(patientData.obs[index]);
+        getEl('obsBody').rows[index].querySelectorAll('[data-key]').forEach(el => {
+            if(invalid.includes(el.dataset.key)) el.setAttribute('aria-invalid', 'true');
+            else el.removeAttribute('aria-invalid');
         });
     }
 
@@ -2048,6 +2116,7 @@ document.addEventListener('DOMContentLoaded', () => {
         patientData.obs[index][field] = value;
         const cell = getEl(`news2_cell_${index}`);
         if(cell) cell.innerHTML = news2Html(patientData.obs[index]);
+        markInvalidObs(index);
         updateNotes();
     };
     window.confirmObs = function(index) {
@@ -2072,7 +2141,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const p = patientData;
         const gcsTot = gcsTotal(p.disability) ?? '';
         const pupils = (p.disability.pupilL || p.disability.pupilR) ? `${p.disability.pupilL || '?'}/${p.disability.pupilR || '?'}` : '';
-        return {
+        const row = {
             time: getTime(),
             hr: p.circulation.hr || '',
             bp: p.circulation.bp || '',
@@ -2083,6 +2152,9 @@ document.addEventListener('DOMContentLoaded', () => {
             gcs: gcsTot,
             pupils: pupils
         };
+        // Not measured now, so the row says where the values came from until someone confirms them
+        if(Object.entries(row).some(([k, v]) => k !== 'time' && v !== '')) row.copiedFrom = 'primary survey';
+        return row;
     }
     getEl('btnAddObs').addEventListener('click', () => {
         if(patientData.obs.length === 0) {
@@ -2142,7 +2214,7 @@ document.addEventListener('DOMContentLoaded', () => {
         div.className = "mb-4 pb-4 border-b border-slate-300 last:border-0";
         let tagsHtml = `<div class="flex flex-wrap gap-2 mb-2">`;
         area.tags.forEach(tag => {
-            tagsHtml += `<label class="cursor-pointer"><input type="checkbox" class="tag-checkbox hidden" data-area="${area.id}" value="${tag}"><span class="px-2 py-1 text-xs border-2 border-slate-300 rounded hover:bg-slate-50 transition select-none font-bold text-slate-600">${tag}</span></label>`;
+            tagsHtml += `<label class="relative cursor-pointer"><input type="checkbox" class="tag-checkbox sr-only" data-area="${area.id}" value="${tag}"><span class="px-2 py-1 text-xs border-2 border-slate-300 rounded hover:bg-slate-50 transition select-none font-bold text-slate-600">${tag}</span></label>`;
         });
         tagsHtml += `</div>`;
         
@@ -2163,7 +2235,9 @@ document.addEventListener('DOMContentLoaded', () => {
         opts.forEach(o => sel.add(new Option(isPower ? `Power ${o}` : o, o)));
         sel.value = '';
         sel.addEventListener('change', e => {
-           patientData.neuroExam[sel.id.replace('neuro_', '')] = e.target.value;
+           const key = sel.id.replace('neuro_', '');
+           patientData.neuroExam[key] = e.target.value;
+           if(isNeuroDeficit(e.target.value)) dropNormal(neuroAreas(key));
            updateNotes();
         });
     });
@@ -2191,13 +2265,16 @@ document.addEventListener('DOMContentLoaded', () => {
         }));
     }
 
-    // --- QUICK-TAP PRESETS (Pupils — replaces value rather than appending) ---
+    // --- QUICK-TAP PRESETS (Pupils — a size keeps the reactivity already recorded, and the other way round) ---
     function initPresetButtons(containerId, inputId) {
         const container = getEl(containerId);
         const input = getEl(inputId);
         if(!container || !input) return;
         container.querySelectorAll('.preset-btn').forEach(btn => btn.addEventListener('click', () => {
-            input.value = btn.dataset.val;
+            const SIZE = /\d+(\.\d+)?\s*mm\b/i, val = btn.dataset.val;
+            const size = SIZE.test(val) ? val : (input.value.match(SIZE) || [''])[0];
+            const reaction = SIZE.test(val) ? input.value.replace(SIZE, '').replace(/^[\s,]+|[\s,]+$/g, '') : val;
+            input.value = [size, reaction].filter(Boolean).join(', ');
             input.dispatchEvent(new Event('input', { bubbles: true }));
         }));
     }
@@ -2220,14 +2297,21 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     setInterval(() => { updateDeptClock(); updateTxaNotice(); }, 15000);
 
-    function setTrendArrow(elId, currentVal, lastVal) {
+    // The arrow shows which way the latest serial observation has moved from the primary survey value
+    function setTrendArrow(elId, primaryVal, latestVal, latestTime) {
         const el = getEl(elId);
         if(!el) return;
-        const c = parseFloat(currentVal), l = parseFloat(lastVal);
-        if(currentVal === '' || currentVal === undefined || currentVal === null || lastVal === '' || lastVal === undefined || lastVal === null || isNaN(c) || isNaN(l)) { el.textContent = ''; el.title = ''; el.style.color = ''; return; }
-        if(c > l) { el.textContent = '↑'; el.title = `Was ${lastVal}`; el.style.color = '#0369a1'; }
-        else if(c < l) { el.textContent = '↓'; el.title = `Was ${lastVal}`; el.style.color = '#b45309'; }
-        else { el.textContent = '→'; el.title = `Unchanged from ${lastVal}`; el.style.color = '#64748b'; }
+        const from = parseFloat(primaryVal), to = parseFloat(latestVal);
+        if(isNaN(from) || isNaN(to)) { el.textContent = ''; el.title = ''; el.style.color = ''; return; }
+        el.textContent = `${to > from ? '↑' : to < from ? '↓' : '→'} ${latestVal}`;
+        el.title = `Latest serial observation${latestTime ? ` @ ${latestTime}` : ''}: ${latestVal}. Primary survey: ${primaryVal}`;
+        el.style.color = to > from ? '#0369a1' : to < from ? '#b45309' : '#64748b';
+    }
+
+    // The latest row by time, which may not be the last one added. Rows still to be confirmed as re-measured do not count.
+    function latestObs() {
+        return patientData.obs.filter(o => !o.copiedFrom)
+            .reduce((last, o) => last && minutesBetween(last.time, o.time) < 0 ? last : o, null);
     }
 
     function updateTrendArrows() {
@@ -2239,19 +2323,19 @@ document.addEventListener('DOMContentLoaded', () => {
             gcsTotalEl.textContent = gcsTot === null ? '—' : gcsTot;
             gcsTotalEl.style.color = gcsTot === null ? '#94a3b8' : (gcsTot <= 8 ? '#b91c1c' : (gcsTot <= 13 ? '#b45309' : '#1e293b'));
         }
-        const lastObs = p.obs.length ? p.obs[p.obs.length - 1] : null;
+        const lastObs = latestObs();
         if(!lastObs) {
             ['hr_trend', 'bp_trend', 'rr_trend', 'sats_trend', 'temp_trend', 'gcs_trend'].forEach(id => { const el = getEl(id); if(el) { el.textContent = ''; el.title = ''; } });
             return;
         }
-        setTrendArrow('hr_trend', p.circulation.hr, lastObs.hr);
-        setTrendArrow('rr_trend', p.breathing.rr, lastObs.rr);
-        setTrendArrow('sats_trend', p.breathing.sats, lastObs.spo2);
-        setTrendArrow('temp_trend', p.exposure.temp, lastObs.temp);
-        setTrendArrow('gcs_trend', gcsTot === null ? '' : gcsTot, lastObs.gcs);
+        setTrendArrow('hr_trend', p.circulation.hr, lastObs.hr, lastObs.time);
+        setTrendArrow('rr_trend', p.breathing.rr, lastObs.rr, lastObs.time);
+        setTrendArrow('sats_trend', p.breathing.sats, lastObs.spo2, lastObs.time);
+        setTrendArrow('temp_trend', p.exposure.temp, lastObs.temp, lastObs.time);
+        setTrendArrow('gcs_trend', gcsTot === null ? '' : gcsTot, lastObs.gcs, lastObs.time);
         const bpSys = (p.circulation.bp || '').split('/')[0];
         const lastBpSys = (lastObs.bp || '').split('/')[0];
-        setTrendArrow('bp_trend', bpSys, lastBpSys);
+        setTrendArrow('bp_trend', bpSys, lastBpSys, lastObs.time);
     }
 
     // GCS total, or null unless all three components have been assessed
@@ -2315,14 +2399,23 @@ document.addEventListener('DOMContentLoaded', () => {
         const ph = p.atmist.phDrugs.find(d => d.name === 'TXA');
         if(ph) msgs.push(`TXA already recorded pre-hospital${ph.time ? ` @ ${ph.time}` : ' (time not recorded)'}. Check the dose given before giving more.`);
         const edGiven = p.circulation.txa && p.circulation.txa !== 'None';
-        const mins = minutesBetween(p.atmist.time, getTime());
-        if(!ph && !edGiven && mins !== null && mins > 180) msgs.push(`More than 3 hours since the recorded time of incident (${p.atmist.time}). NICE NG39: do not give TXA after 3 hours unless there is evidence of hyperfibrinolysis.`);
+        // An incident is always in the past, so its date is the latest one that fits, fixed when the time is entered
+        const incident = p.atmist.at ? new Date(p.atmist.at) : p.atmist.time ? latestDateAt(p.atmist.time) : null;
+        const mins = incident ? Math.floor((Date.now() - incident.getTime()) / 60000) : 0;
+        if(!ph && !edGiven && mins > 180) msgs.push(`More than 3 hours since the recorded time of incident (${p.atmist.time}). NICE NG39: do not give TXA after 3 hours unless there is evidence of hyperfibrinolysis.`);
         const el = getEl('txa_notice');
         el.textContent = msgs.join(' ');
         el.classList.toggle('hidden', !msgs.length);
     }
 
     function updateNotes() {
+        dateEvents();
+        renderNotes();
+        saveState();
+    }
+
+    // Shows the record without saving it, so opening an old record does not make it look recent
+    function renderNotes() {
         const p = patientData;
         updateAlerts();
         updateTxaNotice();
@@ -2342,9 +2435,12 @@ document.addEventListener('DOMContentLoaded', () => {
                 plain.push(`MAP ${map}`); shown.push(`MAP: ${map} mmHg`);
             }
             if(!isNaN(hr)) {
-                const si = (hr/sys).toFixed(2);
+                const ratio = hr/sys;
+                let si = ratio.toFixed(2);
+                // Just below a threshold, a third decimal place shows why the colour has not changed
+                if([0.7, 1].some(t => ratio < t && parseFloat(si) >= t)) si = (Math.floor(ratio * 1000) / 1000).toFixed(3);
                 // The colour thresholds are for adults
-                const siColour = isUnder16() ? '' : parseFloat(si) >= 1.0 ? 'color:#dc2626;font-weight:bold;' : parseFloat(si) >= 0.7 ? 'color:#b45309;font-weight:bold;' : '';
+                const siColour = isUnder16() ? '' : ratio >= 1.0 ? 'color:#dc2626;font-weight:bold;' : ratio >= 0.7 ? 'color:#b45309;font-weight:bold;' : '';
                 plain.push(`SI: ${si}`); shown.push(`<span style="${siColour}">SI: ${si}</span>`);
             }
             if(shown.length) {
@@ -2426,7 +2522,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
         // Circulation
         h += `${B('Circulation:')} HR ${orNR(p.circulation.hr)} | BP ${orNR(p.circulation.bp)}${calcHtml} | CRT ${orNR(p.circulation.crt, 's')}.<br>`;
-        if(p.circulation.txa && p.circulation.txa !== 'None') h += `   ${B('TXA Given:')} ${p.circulation.txa === 'Other dose' ? esc(p.circulation.txaOther || 'dose not recorded') : esc(p.circulation.txa)}${p.circulation.txaTime ? ` (@ ${esc(p.circulation.txaTime)}${elapsedStr(p.arrival.time, p.circulation.txaTime)})` : ''}.<br>`;
+        if(p.circulation.txa && p.circulation.txa !== 'None') h += `   ${B('TXA Given:')} ${p.circulation.txa === 'Other dose' ? esc(p.circulation.txaOther || 'dose not recorded') : esc(p.circulation.txa)}${p.circulation.txaTime ? ` (@ ${esc(p.circulation.txaTime)}${elapsedStr('txa', p.circulation.txaTime)})` : ''}.<br>`;
 
         const validLines = p.circulation.lines.filter(l => l.type || l.location || l.locationDetail || l.size).map(l => {
             const site = [l.location, l.locationDetail].filter(Boolean).map(esc).join(' - ');
@@ -2437,16 +2533,16 @@ document.addEventListener('DOMContentLoaded', () => {
         h += findingsHtml(p.circulation.bodyFindings, BODY_REGION_OPTS, 'Injury/Bleeding Screen');
 
         const interventions = [];
-        if(p.circulation.binder) interventions.push(`Pelvic Binder${p.circulation.binderTime ? ` (@ ${esc(p.circulation.binderTime)}${elapsedStr(p.arrival.time, p.circulation.binderTime)})` : ''}`);
-        if(p.circulation.ktd) interventions.push(`KTD Splint${p.circulation.ktdTime ? ` (@ ${esc(p.circulation.ktdTime)}${elapsedStr(p.arrival.time, p.circulation.ktdTime)})` : ''}`);
-        if(p.circulation.tourniquet) interventions.push(`Tourniquet${p.circulation.tourniquetTime ? ` (@ ${esc(p.circulation.tourniquetTime)}${elapsedStr(p.arrival.time, p.circulation.tourniquetTime)})` : ''}`);
+        if(p.circulation.binder) interventions.push(`Pelvic Binder${p.circulation.binderTime ? ` (@ ${esc(p.circulation.binderTime)}${elapsedStr('binder', p.circulation.binderTime)})` : ''}`);
+        if(p.circulation.ktd) interventions.push(`KTD Splint${p.circulation.ktdTime ? ` (@ ${esc(p.circulation.ktdTime)}${elapsedStr('ktd', p.circulation.ktdTime)})` : ''}`);
+        if(p.circulation.tourniquet) interventions.push(`Tourniquet${p.circulation.tourniquetTime ? ` (@ ${esc(p.circulation.tourniquetTime)}${elapsedStr('tourniquet', p.circulation.tourniquetTime)})` : ''}`);
         if(interventions.length) h += `   ${B('Interventions:')} ${interventions.join(', ')}.<br>`;
         if(p.circulation.notes) h += `   ${nl2br(p.circulation.notes)}<br>`;
         const circTx = txList(p.circulation);
         if(circTx.length) h += `   ${B('Treatment Given:')} ${circTx.join(', ')}.<br>`;
 
         if(p.mhp.activated) {
-            h += `   ${B('⚠️ MHP ACTIVATED')} (${p.mhp.time ? esc(p.mhp.time) + elapsedStr(p.arrival.time, p.mhp.time) : 'Time Not Set'})<br>`;
+            h += `   ${B('⚠️ MHP ACTIVATED')} (${p.mhp.time ? esc(p.mhp.time) + elapsedStr('mhp', p.mhp.time) : 'Time Not Set'})<br>`;
         }
         // Outside the MHP check on purpose: unticking ACTIVATED must not drop units already recorded
         if(p.mhp.crystalloid !== '' && p.mhp.crystalloid !== undefined) h += `   Crystalloid: ${esc(p.mhp.crystalloid)}ml.<br>`;
@@ -2487,7 +2583,8 @@ document.addEventListener('DOMContentLoaded', () => {
                 let obsLine = `[${dash(o.time)}] HR ${dash(o.hr)} | BP ${dash(o.bp)} | RR ${dash(o.rr)} | SpO2 ${o.spo2 ? esc(o.spo2) + '%' : '-'} (${o.onO2 === true ? 'O2' : (o.onO2 === false ? 'Air' : 'O2 status not recorded')}) | Temp ${o.temp ? esc(o.temp) + '°C' : '-'} | GCS ${dash(o.gcs)}`;
                 if(o.pupils) obsLine += ` | Pupils ${esc(o.pupils)}`;
                 const news = news2Exclusion() ? null : calcNews2(o);
-                if(news) obsLine += ` | ${B(`NEWS2: ${news.total}${news.partial ? ' (partial)' : ''} - ${news.band}`)}`;
+                if(news && news.invalid) obsLine += ` | ${B(`NEWS2 not calculated (check ${news.invalid.join(', ')})`)}`;
+                else if(news) obsLine += ` | ${B(`NEWS2: ${news.total}${news.partial ? ' (partial)' : ''} - ${news.band}`)}`;
                 if(o.copiedFrom) obsLine += ` | ${B(`Copied from ${esc(o.copiedFrom)}, not confirmed as re-measured`)}`;
                 h += obsLine + `<br>`;
             });
@@ -2505,13 +2602,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const efastTxt = [['RUQ','ruq'],['LUQ','luq'],['Pelvis','pelvis'],['Pericardial','pericardial'],['Lung','lung']].filter(([, k]) => ef[k]).map(([l, k]) => `${l} ${esc(ef[k])}`);
         if(efastTxt.length > 0) inv += `eFAST: ${efastTxt.join(', ')}.<br>`;
 
-        if(p.ecg.done || p.ecg.findings) inv += `${B('ECG:')} ${p.ecg.time ? `Done @ ${esc(p.ecg.time)}${elapsedStr(p.arrival.time, p.ecg.time)}. ` : (p.ecg.done ? 'Done. ' : '')}${nl2br(p.ecg.findings || '')}<br>`;
+        if(p.ecg.done || p.ecg.findings) inv += `${B('ECG:')} ${p.ecg.done && p.ecg.time ? `Done @ ${esc(p.ecg.time)}${elapsedStr('ecg', p.ecg.time)}. ` : (p.ecg.done ? 'Done. ' : '')}${nl2br(p.ecg.findings || '')}<br>`;
 
         if(p.investigations.imaging) inv += `${B('Plan/Imaging:')} ${nl2br(p.investigations.imaging)}<br>`;
         if(inv) h += `<br>${B('Investigations & Plan:')}<br>${inv}`;
 
-        const cpLine = (cp, label) => `<br>${B(`Consultant/Reg Review (${label}):`)} Discussed with ${orNR(cp.name)}. Plan Agreed: ${orNR(cp.agreed)}. Signed: ${cp.time ? esc(cp.time) + elapsedStr(p.arrival.time, cp.time) : NR}<br>`;
-        if (p.checkpoints.primary.name || p.checkpoints.primary.agreed || p.checkpoints.primary.time) h += cpLine(p.checkpoints.primary, 'Primary');
+        const cpLine = (cp, label, key) => `<br>${B(`Consultant/Reg Review (${label}):`)} Discussed with ${orNR(cp.name)}. Plan Agreed: ${orNR(cp.agreed)}. Signed: ${cp.time ? esc(cp.time) + elapsedStr(key, cp.time) : NR}<br>`;
+        if (p.checkpoints.primary.name || p.checkpoints.primary.agreed || p.checkpoints.primary.time) h += cpLine(p.checkpoints.primary, 'Primary', 'primary');
         if(!p._manualEdits.initial) getEl('initialNoteOutput').innerHTML = h;
 
         // --- SECONDARY SURVEY HTML ---
@@ -2555,7 +2652,7 @@ document.addEventListener('DOMContentLoaded', () => {
             s += `Lower Limbs: L (Pow ${nv('pll')}, Sen ${nv('sll')}) | R (Pow ${nv('plr')}, Sen ${nv('slr')})<br>`;
         }
 
-        if (p.checkpoints.secondary.name || p.checkpoints.secondary.agreed || p.checkpoints.secondary.time) s += cpLine(p.checkpoints.secondary, 'Secondary');
+        if (p.checkpoints.secondary.name || p.checkpoints.secondary.agreed || p.checkpoints.secondary.time) s += cpLine(p.checkpoints.secondary, 'Secondary', 'secondary');
 
         s += `<br>${B('Definitive Care Plan')}<br>`;
         if(p.definitive.furtherImaging) s += `Further Imaging Required: ${p.definitive.furtherImagingDetails ? esc(p.definitive.furtherImagingDetails) : 'details not recorded'}<br>`;
@@ -2566,8 +2663,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
         if(p.problemList) s += `<br>${B('Problem List')}<br>${nl2br(p.problemList)}`;
         if(!p._manualEdits.secondary) getEl('secondaryNoteOutput').innerHTML = s;
-
-        saveState();
     }
 
     // --- COPY FUNCTION ---
@@ -2595,7 +2690,13 @@ document.addEventListener('DOMContentLoaded', () => {
                 const tag = node.tagName;
                 const nowBold = inBold || tag === 'B' || tag === 'STRONG';
                 if (tag === 'BR') { out += '\n'; return; }
+                // Pressing Enter or pasting adds block elements: each one starts and ends a line, as it does on screen
+                const block = /^(DIV|P|UL|OL|LI|TABLE|TR|PRE|BLOCKQUOTE|H[1-6])$/.test(tag);
+                const newLine = () => { if (block && out && !out.endsWith('\n')) out += '\n'; };
+                newLine();
+                if (/^T[DH]$/.test(tag) && node.previousElementSibling) out += '\t';
                 node.childNodes.forEach(child => walk(child, nowBold));
+                newLine();
             }
         }
         el.childNodes.forEach(child => walk(child, false));
@@ -2633,16 +2734,16 @@ document.addEventListener('DOMContentLoaded', () => {
                 showSuccess();
             } catch(e2) {
                 // Fallback 2: execCommand
+                const ta = document.createElement('textarea');
                 try {
-                    const ta = document.createElement('textarea');
                     ta.value = plainText;
                     ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;';
                     document.body.appendChild(ta);
                     ta.select();
-                    document.execCommand('copy');
-                    document.body.removeChild(ta);
+                    if(!document.execCommand('copy')) throw new Error('copy refused');
                     showSuccess();
                 } catch(e3) { alert('Copy failed — please select and copy the text manually.'); }
+                finally { ta.remove(); }
             }
         }
     }
@@ -2679,7 +2780,7 @@ document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('input[name="breathing_o2"]').forEach(r => r.addEventListener('change', e => { 
         patientData.breathing.o2 = e.target.value; 
         getEl('fio2_container').classList.toggle('hidden', e.target.value === 'Air');
-        if(e.target.value === 'Air') patientData.breathing.fio2 = ''; 
+        if(e.target.value === 'Air') { patientData.breathing.fio2 = ''; getEl('breathing_fio2').value = ''; }
         updateNotes(); 
     }));
 
@@ -2747,6 +2848,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if(!wasThisActive) {
                 patientData.breathing.findings.push({f, s});
                 e.target.classList.add('active');
+                if(s !== 'None') dropNormal(['chest']);
             }
             updateNotes();
         }
@@ -2763,6 +2865,7 @@ document.addEventListener('DOMContentLoaded', () => {
             if(!wasThisActive) {
                 patientData.circulation.bodyFindings.push({f, s});
                 e.target.classList.add('active');
+                if(s !== 'None') dropNormal(INJURY_AREAS[f]);
                 // "Set Normal" text must not sit in the note beside an injury found afterwards
                 if(s !== 'None' && patientData.circulation.notes.includes(CANNED_CIRC)) {
                     patientData.circulation.notes = patientData.circulation.notes.replace(CANNED_CIRC, '').trim();
@@ -2773,12 +2876,26 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     });
 
-    getEl('btnNoInjurySites').addEventListener('click', () => {
-        patientData.circulation.bodyFindings = BODY_REGION_OPTS.map(opt => ({ f: opt, s: 'None' }));
-        document.querySelectorAll('#circ_body_findings .lr-btn').forEach(b => b.classList.remove('active'));
-        document.querySelectorAll('#circ_body_findings .lr-btn[data-s="None"]').forEach(b => b.classList.add('active'));
+    function setBodyFindings(findings) {
+        patientData.circulation.bodyFindings = findings;
+        document.querySelectorAll('#circ_body_findings .lr-btn').forEach(b => b.classList.toggle('active', findings.some(x => x.f === b.dataset.f && x.s === b.dataset.s)));
+    }
+    // "None Noted" and "Set Normal" both clear positive sites, so both ask first and offer Undo
+    function markNoInjurySites(addNormalText) {
+        const circ = patientData.circulation, before = circ.bodyFindings;
+        const positive = before.filter(x => x.s !== 'None').map(x => `${x.f} (${x.s})`).join(', ');
+        if(positive && !confirm(`This will clear the positive injury/bleeding findings already recorded: ${positive}. Continue?`)) return;
+        setBodyFindings(BODY_REGION_OPTS.map(opt => ({ f: opt, s: 'None' })));
+        if(addNormalText) appendCanned(circ, 'notes', 'circ_notes', CANNED_CIRC);
         updateNotes();
-    });
+        if(positive) showUndoToast(`Cleared ${positive}`, () => {
+            setBodyFindings(before);
+            circ.notes = circ.notes.replace(CANNED_CIRC, '').trim();
+            getEl('circ_notes').value = circ.notes;
+            updateNotes();
+        });
+    }
+    getEl('btnNoInjurySites').addEventListener('click', () => markNoInjurySites(false));
 
     // --- PRE-HOSPITAL MEDICATIONS (timestamped) ---
     function renderPhDrugs() {
@@ -3023,7 +3140,11 @@ document.addEventListener('DOMContentLoaded', () => {
     bind('paramedicHandover', patientData.atmist, 'paramedicHandover');
     bind('age', patientData.atmist, 'age');
     bindCheck('ageEstimated', patientData.atmist, 'ageEst');
-    bind('timeOfIncident', patientData.atmist, 'time');
+    getEl('timeOfIncident').addEventListener('input', e => {
+        patientData.atmist.time = e.target.value;
+        patientData.atmist.at = e.target.value ? latestDateAt(e.target.value).toISOString() : '';
+        updateNotes();
+    });
     bind('mechanism', patientData.atmist, 'mech');
     bind('injuries', patientData.atmist, 'inj');
     bind('signs', patientData.atmist, 'signs');
@@ -3067,7 +3188,11 @@ document.addEventListener('DOMContentLoaded', () => {
     bind('disability_treatmentGivenFree', patientData.disability, 'treatmentGivenFree');
     document.querySelectorAll('input[name="txaGiven"]').forEach(r => r.addEventListener('change', e => { 
         patientData.circulation.txa = e.target.value; 
-        if(e.target.value === 'None') patientData.circulation.txaTime = ''; // a cancelled dose must not lend its time to a later one
+        if(e.target.value === 'None') { // a cancelled dose must not lend its time or amount to a later one
+            patientData.circulation.txaTime = '';
+            patientData.circulation.txaOther = '';
+            getEl('txa_other').value = '';
+        }
         else if(!patientData.circulation.txaTime) patientData.circulation.txaTime = getTime();
         getEl('txa_other').classList.toggle('hidden', e.target.value !== 'Other dose');
         setStamp(getEl('btn-txa-now'), patientData.circulation.txaTime);
@@ -3129,6 +3254,9 @@ document.addEventListener('DOMContentLoaded', () => {
             const t = getTime();
             patientData.ecg.time = t;
             setStamp(getEl('btn-ecg-now'), t);
+        } else if(!e.target.checked) {
+            patientData.ecg.time = '';
+            setStamp(getEl('btn-ecg-now'), '');
         }
         updateNotes();
     });
@@ -3198,6 +3326,14 @@ document.addEventListener('DOMContentLoaded', () => {
             else patientData.secondary[areaId].tags = patientData.secondary[areaId].tags.filter(t => t !== tag);
             updateNotes();
             }
+            if (e.target.tagName === 'TEXTAREA') {
+                const area = SS_AREAS.find(a => `ss_${a.id}` === e.target.id);
+                const text = e.target.value.trim();
+                if (patientData.secondary[area.id].normal && text && !confirm(`${area.label} is marked Normal and you have added "${text}".\n\nOK: keep the normal findings as well.\nCancel: remove the normal findings and keep your text.`)) {
+                    dropNormal([area.id]);
+                    updateNotes();
+                }
+            }
     });
 
     // Tapping the selected option again clears it, so a mis-tap can go back to "not assessed"
@@ -3253,14 +3389,7 @@ document.addEventListener('DOMContentLoaded', () => {
         getEl(elId).value = obj[key];
     }
 
-    getEl('btnNormalCirc').addEventListener('click', () => {
-        const hasExisting = patientData.circulation.bodyFindings.some(f => f.s && f.s !== 'None');
-        if(hasExisting && !confirm('This will clear the positive injury/bleeding findings already recorded. Continue?')) return;
-        patientData.circulation.bodyFindings = BODY_REGION_OPTS.map(opt => ({ f: opt, s: 'None' }));
-        document.querySelectorAll('#circ_body_findings .lr-btn').forEach(b => b.classList.toggle('active', b.dataset.s === 'None'));
-        appendCanned(patientData.circulation, 'notes', 'circ_notes', CANNED_CIRC);
-        updateNotes();
-    });
+    getEl('btnNormalCirc').addEventListener('click', () => markNoInjurySites(true));
 
     getEl('btnNormalDisability').addEventListener('click', () => {
         const d = patientData.disability;
@@ -3314,8 +3443,12 @@ document.addEventListener('DOMContentLoaded', () => {
         if(!btn) return;
         const areaId = btn.dataset.area;
         const data = patientData.secondary[areaId];
-        if(!data.normal && data.tags.length) {
-            if(!confirm(`Clear the abnormal findings ticked for ${btn.dataset.label} and mark it Normal?`)) return;
+        if(!data.normal) {
+            const checks = [];
+            if(data.tags.length) checks.push('The abnormal findings ticked for this area will be cleared.');
+            if(data.text.trim()) checks.push(`Your text will stay beside the normal findings: "${data.text.trim()}"`);
+            if(areasWithFindings().has(areaId)) checks.push('A finding affecting this area is recorded in the primary survey or neurological examination.');
+            if(checks.length && !confirm(`Mark ${btn.dataset.label} as Normal?\n\n${checks.join('\n')}`)) return;
             data.tags = [];
             document.querySelectorAll(`.tag-checkbox[data-area="${areaId}"]`).forEach(c => { c.checked = false; });
         }
@@ -3324,26 +3457,26 @@ document.addEventListener('DOMContentLoaded', () => {
         updateNotes();
     });
 
-    function areasInjuredInPrimary() {
-        const map = { Scalp: ['head'], Face: ['face'], Chest: ['chest'], Abdomen: ['abdo'], Pelvis: ['pelvis'], Back: ['back'], Arms: ['limbs', 'hands'], Legs: ['limbs'] };
+    function areasWithFindings() {
         const areas = new Set();
-        patientData.circulation.bodyFindings.filter(f => f.s !== 'None').forEach(f => (map[f.f] || []).forEach(a => areas.add(a)));
+        patientData.circulation.bodyFindings.filter(f => f.s !== 'None').forEach(f => (INJURY_AREAS[f.f] || []).forEach(a => areas.add(a)));
         if(patientData.breathing.findings.some(f => f.s !== 'None')) areas.add('chest');
         const d = patientData.disability;
         if([d.pupilL, d.pupilR].some(v => /fixed|sluggish|unreactive|blown/i.test(v)) || (d.pupilL && d.pupilR && d.pupilL !== d.pupilR)) areas.add('eyes');
+        Object.entries(patientData.neuroExam).filter(([, v]) => isNeuroDeficit(v)).forEach(([k]) => neuroAreas(k).forEach(a => areas.add(a)));
         return areas;
     }
 
     getEl('btnSsRemainingNormal').addEventListener('click', () => {
         const unassessed = SS_AREAS.filter(a => { const d = patientData.secondary[a.id]; return !d.normal && !d.tags.length && !d.text; });
-        const injured = areasInjuredInPrimary();
+        const injured = areasWithFindings();
         const remaining = unassessed.filter(a => !injured.has(a.id));
         const skipped = unassessed.filter(a => injured.has(a.id)).map(a => a.label).join(', ');
         if(remaining.length === 0) {
-            if(skipped) alert(`Not marked Normal, because the primary survey recorded a finding: ${skipped}`);
+            if(skipped) alert(`Not marked Normal, because a finding is recorded in the primary survey or neurological examination: ${skipped}`);
             return;
         }
-        if(!confirm(`Mark these unassessed areas as Normal?\n${remaining.map(a => a.label).join(', ')}${skipped ? `\n\nLeft out, because the primary survey recorded a finding: ${skipped}` : ''}`)) return;
+        if(!confirm(`Mark these unassessed areas as Normal?\n${remaining.map(a => a.label).join(', ')}${skipped ? `\n\nLeft out, because a finding is recorded in the primary survey or neurological examination: ${skipped}` : ''}`)) return;
         remaining.forEach(a => { patientData.secondary[a.id].normal = true; updateSsNormalBtn(a.id); });
         updateNotes();
     });
@@ -3370,7 +3503,13 @@ document.addEventListener('DOMContentLoaded', () => {
     const stripMeta = (obj) => { const { _savedAt, _manualEdits, _version, ...rest } = obj; return JSON.stringify(rest); };
     const PRISTINE = stripMeta(patientData);
 
-    getEl('btnResumeContinue').addEventListener('click', () => getEl('resume-modal').classList.add('hidden'));
+    // While the prompt is open the page behind it is inert, so keyboard focus cannot leave the prompt
+    function showResumeModal(show) {
+        const modal = getEl('resume-modal');
+        modal.classList.toggle('hidden', !show);
+        [...document.body.children].forEach(el => { if(el !== modal) el.inert = show; });
+    }
+    getEl('btnResumeContinue').addEventListener('click', () => showResumeModal(false));
     let resumeIsOld = false;
     getEl('btnResumeNew').addEventListener('click', () => {
         if(!resumeIsOld && !confirm('This permanently deletes the saved record. Start a new patient?')) return;
@@ -3378,7 +3517,8 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     function maybeShowResumePrompt() {
-        if(stripMeta(patientData) === PRISTINE) return;
+        const edited = !!(patientData._manualEdits.initial || patientData._manualEdits.secondary);
+        if(stripMeta(patientData) === PRISTINE && !edited) return;
         const savedAt = patientData._savedAt ? new Date(patientData._savedAt) : null;
         getEl('resume-saved-at').textContent = savedAt && !isNaN(savedAt)
             ? `Last saved ${savedAt.toLocaleString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })}.`
@@ -3387,6 +3527,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if(patientData.arrival.time) bits.push(`Arrival ${patientData.arrival.time}`);
         if(patientData.atmist.age) bits.push(`Age ${patientData.atmist.age}`);
         if(patientData.atmist.mech) bits.push(patientData.atmist.mech);
+        if(edited) bits.push('Note edited by hand');
         getEl('resume-summary').textContent = bits.length ? bits.join(' · ') : '';
         const old = !savedAt || isNaN(savedAt) || (Date.now() - savedAt.getTime()) > 12 * 3600 * 1000;
         resumeIsOld = old;
@@ -3398,18 +3539,28 @@ document.addEventListener('DOMContentLoaded', () => {
         getEl(likely).classList.remove(...SECONDARY); getEl(likely).classList.add(...PRIMARY);
         getEl(other).classList.remove(...PRIMARY); getEl(other).classList.add(...SECONDARY);
         getEl(likely).parentElement.prepend(getEl(likely));
-        getEl('resume-modal').classList.remove('hidden');
+        showResumeModal(true);
         getEl(likely).focus();
     }
 
     window.addEventListener('storage', e => {
-        if(e.key === STORAGE_KEY || e.key === null) getEl('other-tab-banner').classList.remove('hidden');
+        if((e.key === STORAGE_KEY || e.key === null) && storedElsewhere()) {
+            getEl('other-tab-banner').classList.remove('hidden');
+            showSaveStatus(false);
+        }
     });
-    getEl('btnOtherTabReload').addEventListener('click', () => { suppressSave = true; location.reload(); });
+    getEl('btnOtherTabReload').addEventListener('click', () => {
+        if(unsavedEdits && !confirm('Entries made in this tab since the other tab changed the record have not been saved and will be lost. Copy the note first if you need them. Load the latest record?')) return;
+        suppressSave = true;
+        location.reload();
+    });
 
     loadState();
     maybeShowResumePrompt();
-    updateNotes();
+    dateEvents(true);
+    renderNotes();
+    if(lastStored === null) saveState();
+    else showSaveStatus(!_storage.unsaved);
 });
 
 </script>

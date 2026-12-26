@@ -493,6 +493,369 @@ await test('standalone file is built from the current source', async page => {
     } finally { await sa.context().close(); }
 });
 
+// --- Faults from docs/perplexity-review-astra.md (the finding id is in each test name) ---
+const STORE = 'wmebem_trauma_data';
+const saved = page => page.evaluate(k => JSON.parse(localStorage.getItem(k)), STORE);
+const clipboard = page => page.evaluate(() => navigator.clipboard.readText());
+const obsInput = (row, col) => `#obsBody tr:nth-child(${row}) td:nth-child(${col}) input`;
+async function clearNote(page, sel) {
+    await page.click(sel);
+    await page.keyboard.press('Control+A');
+    await page.keyboard.press('Delete');
+}
+
+await test('B01: both copy buttons keep the line breaks typed into a note', async page => {
+    await clearNote(page, '#initialNoteOutput');
+    await page.keyboard.type('Dose 1');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('2 units');
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('After a gap');
+    for (const id of ['copyInitialPlain', 'copyInitial']) {
+        await page.evaluate(() => navigator.clipboard.writeText('old'));
+        await page.click(`#${id}`);
+        await page.waitForFunction(i => document.getElementById(i).textContent.includes('Copied'), id);
+        // Rich copy writes bold text with bold Unicode characters; NFKC turns them back into ordinary letters
+        const text = (await clipboard(page)).replace(/\r\n/g, '\n').normalize('NFKC');
+        assert(text === 'Dose 1\n2 units\n\nAfter a gap', `${id} copied: ${JSON.stringify(text)}`);
+    }
+    await page.evaluate(() => { document.getElementById('initialNoteOutput').innerHTML = '<ul><li>One</li><li>2</li></ul><table><tbody><tr><td>3</td><td>4</td></tr><tr><td>5</td></tr></tbody></table>'; });
+    await page.waitForFunction(() => !document.getElementById('copyInitialPlain').textContent.includes('Copied'));
+    await page.click('#copyInitialPlain');
+    await page.waitForFunction(() => document.getElementById('copyInitialPlain').textContent.includes('Copied'));
+    const lists = (await clipboard(page)).replace(/\r\n/g, '\n');
+    assert(lists === 'One\n2\n3\t4\n5', `lists and tables: ${JSON.stringify(lists)}`);
+});
+
+await test('B02: an old tab cannot overwrite or delete the record of the next patient', async page => {
+    await page.fill('#age', '1');
+    const old = await page.context().newPage();
+    old.on('dialog', d => d.accept());
+    await old.goto(`${BASE}/index.html`);
+    await old.click('#btnResumeContinue');
+    await page.click('#resetData');
+    await page.waitForFunction(() => document.getElementById('age') && document.getElementById('age').value === '');
+    await page.fill('#age', '63');
+    await old.fill('#problemList', 'From the old tab');
+    const s = await saved(page);
+    assert(s.atmist.age === '63' && s.problemList === '', `stored age ${s.atmist.age}, problem list "${s.problemList}"`);
+    assert(await old.isVisible('#other-tab-banner') && await old.isVisible('#saveFailed'), 'old tab does not say it has stopped saving');
+    includes(await secondary(old), 'From the old tab', 'unsaved work should stay on screen');
+    await old.click('#resetData');
+    await old.waitForSelector('#resume-modal', { state: 'visible' });
+    assert((await saved(page)).atmist.age === '63', 'Reset in the old tab deleted the new record');
+    await page.fill('#age', '64');
+    assert((await saved(page)).atmist.age === '64', 'current tab stopped saving');
+});
+
+for (const panel of ['initial', 'secondary']) await test(`B03: a record holding only a hand-edited ${panel} note still prompts`, async page => {
+    await page.click(`#${panel}NoteOutput`);
+    await page.keyboard.type('OLD PATIENT');
+    await page.reload();
+    await page.waitForSelector('#resume-modal', { state: 'visible', timeout: 3000 });
+});
+
+await test('B04: opening or continuing an old record does not make it look recent', async page => {
+    await page.fill('#age', '45');
+    const old = new Date(Date.now() - 13 * 3600000).toISOString();
+    await page.evaluate(([k, t]) => { const d = JSON.parse(localStorage.getItem(k)); d._savedAt = t; localStorage.setItem(k, JSON.stringify(d)); }, [STORE, old]);
+    for (let i = 1; i <= 3; i++) {
+        await page.reload();
+        await page.waitForSelector('#resume-modal', { state: 'visible' });
+        assert(await page.isVisible('#resume-old-warning'), `old-record warning missing on reload ${i}`);
+        if (i === 2) await page.click('#btnResumeContinue');
+    }
+    await page.click('#btnResumeContinue');
+    await page.fill('#age', '46');
+    assert((await saved(page))._savedAt > old, 'a real edit should update the saved time');
+});
+
+await test('B05: a first row filled from the primary survey says so until confirmed', async page => {
+    for (const btn of ['#btnAddObs', '#btnCopyLastObs']) {
+        await page.fill('#circ_hr', '88');
+        await page.click(btn);
+        includes(await lineOf(page, /^\[/), 'Copied from primary survey, not confirmed as re-measured', btn);
+        await page.click('.confirm-obs-btn');
+        excludes(await lineOf(page, /^\[/), 'not confirmed', 'confirmed row');
+        await page.click('#obsBody tr:nth-child(1) td:last-child button');
+    }
+    await page.fill('#circ_hr', '');
+    await page.click('#btnAddObs');
+    excludes(await lineOf(page, /^\[/), 'Copied', 'an empty row copies nothing');
+});
+
+await test('B06: trend arrows follow the change from the primary survey to the latest observation', async page => {
+    await page.fill('#circ_hr', '80');
+    await page.click('#btnAddObs');
+    assert(await page.textContent('#hr_trend') === '', 'an unconfirmed copy is not a trend');
+    await page.click('.confirm-obs-btn');
+    await page.click('#btnAddObs');
+    await page.fill(obsInput(1, 1), '10:00'); await page.fill(obsInput(2, 1), '11:00'); await page.fill(obsInput(2, 2), '140');
+    await page.keyboard.press('Tab');
+    includes(await page.textContent('#hr_trend'), '↑ 140', '80 then 140');
+    includes(await page.getAttribute('#hr_trend', 'title'), '11:00', 'time of the latest observation');
+    // A row added afterwards for an earlier time is not the latest
+    await page.click('#btnAddObs');
+    await page.fill(obsInput(3, 1), '10:30'); await page.fill(obsInput(3, 2), '60');
+    await page.keyboard.press('Tab');
+    includes(await page.textContent('#hr_trend'), '↑ 140', 'late entry of an earlier reading');
+});
+
+await test('B07: normal statements do not sit beside a neurological deficit, whichever comes first', async page => {
+    await page.selectOption('#neuro_plr', '0/5');
+    await page.click('#btnSsRemainingNormal');
+    includes(await secondary(page), 'Limbs: Not assessed', 'deficit first');
+    includes(await secondary(page), 'Hands: Full range', 'a leg deficit does not affect the hands');
+    await page.selectOption('#neuro_plr', '5/5');
+    await page.click('.ss-normal-btn[data-area="limbs"]');
+    includes(await secondary(page), 'Limbs: No gross deformity', 'normal with full power');
+    await page.selectOption('#neuro_sul', 'Absent');
+    includes(await secondary(page), 'Limbs: Not assessed', 'deficit second');
+    includes(await secondary(page), 'Hands: Not assessed', 'arm deficit second');
+    page.dialogAnswer = false;
+    await page.click('.ss-normal-btn[data-area="limbs"]');
+    includes(await secondary(page), 'Limbs: Not assessed', 'Normal needs confirming beside a deficit');
+});
+
+await test('B07: a primary survey injury found later removes the normal statement for that area', async page => {
+    await page.click('#btnSsRemainingNormal');
+    await page.click('#circ_body_findings .lr-btn[data-f="Abdomen"][data-s="Both"]');
+    await page.click('#breathing_findings .lr-btn[data-f="Flail Segment"][data-s="L"]');
+    includes(await secondary(page), 'Abdomen: Not assessed', 'abdomen');
+    includes(await secondary(page), 'Chest: Not assessed', 'chest');
+    includes(await secondary(page), 'Head: Normocephalic', 'other areas kept');
+});
+
+await test('B07: free text beside Normal asks whether it adds to or replaces the normal findings', async page => {
+    const type = async t => { await page.fill('#ss_abdo', t); await page.dispatchEvent('#ss_abdo', 'change'); };
+    await page.click('.ss-normal-btn[data-area="abdo"]');
+    await type('Old scar');
+    assert(page.dialogs.length === 1, 'no question asked');
+    includes(await secondary(page), 'No guarding. Old scar', 'kept both when confirmed');
+    page.dialogAnswer = false;
+    await type('Guarding');
+    includes(await secondary(page), 'Abdomen: Guarding', 'text kept');
+    excludes(await secondary(page), 'No guarding', 'normal removed');
+    await page.click('.ss-normal-btn[data-area="abdo"]');
+    excludes(await secondary(page), 'No guarding', 'Normal over existing text needs confirming');
+});
+
+await test('B08: None Noted asks before clearing an injury, names it and can be undone', async page => {
+    for (const btn of ['#btnNoInjurySites', '#btnNormalCirc']) {
+        page.dialogs.length = 0;
+        await page.click('#circ_body_findings .lr-btn[data-f="Chest"][data-s="L"]');
+        page.dialogAnswer = false;
+        await page.click(btn);
+        includes(page.dialogs.join(), 'Chest (L)', `${btn} question`);
+        includes(await initial(page), 'Injury/Bleeding Screen: Chest (L)', 'kept after cancelling');
+        page.dialogAnswer = true;
+        await page.click(btn);
+        excludes(await initial(page), 'Chest (L)', 'cleared after confirming');
+        await page.click('#undo-toast-btn');
+        includes(await initial(page), 'Injury/Bleeding Screen: Chest (L)', 'restored');
+        excludes(await initial(page), 'No external bleeding', 'normal wording removed again');
+        assert(await page.$eval('#circ_body_findings .lr-btn[data-f="Chest"][data-s="L"]', b => b.classList.contains('active')), 'button not restored');
+        await page.click('#circ_body_findings .lr-btn[data-f="Chest"][data-s="L"]');
+    }
+});
+
+await test('B09: the late TXA warning lasts beyond 12 hours', async page => {
+    await page.clock.setFixedTime(new Date(2026, 11, 26, 20, 0));
+    for (const [time, late] of [['17:00', false], ['16:59', true], ['08:00', true], ['07:59', true], ['07:00', true], ['21:30', true]]) {
+        await page.fill('#timeOfIncident', time);
+        assert(await page.isVisible('#txa_notice') === late, `incident ${time}: warning should be ${late}`);
+    }
+    await page.fill('#timeOfIncident', '19:50');
+    await page.clock.setFixedTime(new Date(2026, 11, 27, 19, 45));
+    await page.fill('#age', '40');
+    assert(await page.isVisible('#txa_notice'), 'incident recorded nearly 24 hours ago');
+    await reloadAndContinue(page);
+    assert(await page.isVisible('#txa_notice'), 'incident date lost on reload');
+});
+
+await test('B09: an event more than 12 hours after arrival is not shown as before arrival', async page => {
+    await page.clock.setFixedTime(new Date(2026, 11, 26, 7, 0));
+    await page.click('#btn-arrival-now');
+    await page.click('[data-text*="Tourniquet"]');
+    await page.fill(timeField('.time-btn[data-for="Tourniquet"]'), '06:40');
+    await page.clock.setFixedTime(new Date(2026, 11, 26, 20, 0));
+    await page.click('#btn-ecg-now');
+    includes(await lineOf(page, /ECG:/), '20:00 (+780min)', 'ECG 13 hours after arrival');
+    includes(await lineOf(page, /Interventions/), '06:40 (20min before arrival)', 'earlier event unchanged');
+    await page.clock.setFixedTime(new Date(2026, 11, 27, 9, 0));
+    await reloadAndContinue(page);
+    includes(await lineOf(page, /ECG:/), '20:00 (+780min)', 'after reload next day');
+    includes(await lineOf(page, /Interventions/), '06:40 (20min before arrival)', 'after reload next day');
+});
+
+await test('B10: a cancelled custom TXA dose is not reused', async page => {
+    await page.check('input[name="txaGiven"][value="Other dose"]');
+    await page.fill('#txa_other', '450mg');
+    await page.check('input[name="txaGiven"][value="None"]');
+    await page.check('input[name="txaGiven"][value="Other dose"]');
+    assert(await page.inputValue('#txa_other') === '', 'old dose still in the field');
+    includes(await lineOf(page, /TXA Given/), 'dose not recorded', 'note');
+});
+
+await test('B11: impossible observations are flagged and not scored', async page => {
+    const row = { 2: '80', 3: '120/80', 4: '16', 5: '101', 7: '37', 8: '16' };
+    await page.click('#btnAddObs');
+    for (const [col, v] of Object.entries(row)) await page.fill(obsInput(1, col), v);
+    await page.selectOption('#obsBody select', 'Air');
+    excludes(await initial(page), 'NEWS2: ', 'scored');
+    includes(await initial(page), 'NEWS2 not calculated (check SpO2, GCS)', 'note');
+    includes(await page.textContent('#news2_cell_0'), 'Check SpO2, GCS', 'table');
+    assert(await page.getAttribute(obsInput(1, 5), 'aria-invalid') === 'true' && await page.getAttribute(obsInput(1, 2), 'aria-invalid') !== 'true', 'invalid field not marked');
+    for (const [col, bad, good] of [[8, '14.5', '15'], [8, '2', '15'], [5, '-1', '100'], [2, '-1', '80'], [4, '-1', '16'], [3, '-1/80', '120/80']]) {
+        await page.fill(obsInput(1, 5), '100'); await page.fill(obsInput(1, 8), '15');
+        await page.fill(obsInput(1, col), bad); await page.keyboard.press('Tab');
+        includes(await page.textContent('#news2_cell_0'), 'Check', `column ${col} = ${bad}`);
+        await page.fill(obsInput(1, col), good); await page.keyboard.press('Tab');
+    }
+    includes(await initial(page), 'NEWS2: 0 - Low', 'scored once corrected');
+    assert(await page.getAttribute(obsInput(1, 5), 'aria-invalid') === null, 'flag not cleared');
+});
+
+await test('B12: pupil presets keep both size and reactivity', async page => {
+    const tap = (side, v) => page.click(`#pupil_${side}_presets [data-val="${v}"]`);
+    await tap('left', '5mm'); await tap('left', 'Fixed');
+    await tap('right', 'Sluggish'); await tap('right', '3mm');
+    includes(await initial(page), 'L 5mm, Fixed | R 3mm, Sluggish', 'both orders');
+    await tap('left', '4mm'); await tap('left', 'Sluggish');
+    includes(await initial(page), 'L 4mm, Sluggish |', 'changing each part');
+});
+
+await test('B13: a serial observation is saved while the box still has focus', async page => {
+    await page.click('#btnAddObs');
+    await page.click(obsInput(1, 2));
+    await page.keyboard.type('140');
+    assert(await page.evaluate(() => document.activeElement.value) === '140', 'focus lost while typing');
+    await page.reload();
+    await page.waitForSelector('#initialNoteOutput b');
+    assert(await page.inputValue(obsInput(1, 2)) === '140', 'value lost');
+});
+
+await test('B14: oxygen details shown on screen are the ones in the note', async page => {
+    const o2 = v => page.click(`input[name="breathing_o2"][value="${v}"] + div`);
+    await o2('O2'); await page.fill('#breathing_fio2', '15L NRB');
+    await o2('Air'); await o2('O2');
+    assert(await page.inputValue('#breathing_fio2') === '', 'old flow rate still shown');
+    await page.fill('#breathing_fio2', '10L');
+    await o2('O2'); await o2('O2');
+    assert(await page.inputValue('#breathing_fio2') === '10L', 'deselecting by mistake lost the flow rate');
+    includes(await lineOf(page, /Breathing:/), 'Oxygen 10L', 'note matches the field');
+});
+
+await test('B15: unticking ECG Done removes the time and the claim that it was done', async page => {
+    await page.fill('#ecg_findings', 'Sinus rhythm');
+    await page.check('#ecg_done');
+    includes(await lineOf(page, /ECG:/), 'Done @', 'ticked');
+    await page.uncheck('#ecg_done');
+    const l = await lineOf(page, /ECG:/);
+    excludes(l, 'Done', 'unticked');
+    includes(l, 'Sinus rhythm', 'findings kept');
+    assert(await page.isVisible('#btn-ecg-now'), 'time control not reset');
+});
+
+await test('B16: a failed copy never says Copied', async page => {
+    await page.evaluate(() => {
+        Object.defineProperty(navigator, 'clipboard', { value: undefined, configurable: true });
+        document.execCommand = () => false;
+    });
+    await page.click('#copyInitialPlain');
+    await page.waitForTimeout(100);
+    excludes(await page.textContent('#copyInitialPlain'), 'Copied', 'button');
+    includes(page.dialogs.join(), 'Copy failed', 'message');
+    assert(await page.evaluate(() => !document.querySelector('body > textarea')), 'temporary field left behind');
+    await page.evaluate(() => { document.execCommand = () => true; });
+    await page.click('#copyInitialPlain');
+    await page.waitForTimeout(100);
+    includes(await page.textContent('#copyInitialPlain'), 'Copied', 'working fallback');
+});
+
+for (const file of ['index.html', 'majortrauma-standalone.html']) await test(`B17: the primary survey shows a whole BP on a small phone (${file})`, async first => {
+    const page = file === 'index.html' ? first : await newPage(file);
+    try {
+        await page.fill('#circ_hr', '180'); await page.fill('#circ_bp', '185/110'); await page.fill('#circ_capRefill', '2.5');
+        for (const width of [320, 360, 390, 480, 540]) {
+            await page.setViewportSize({ width, height: 640 });
+            const cut = await page.$$eval('#circ_hr, #circ_bp, #circ_capRefill', els => els.filter(e => e.scrollWidth > e.clientWidth).map(e => `${e.id} ${e.scrollWidth}/${e.clientWidth}`));
+            assert(cut.length === 0, `cut off at ${width}px: ${cut}`);
+        }
+    } finally { if (page !== first) await page.context().close(); }
+});
+
+await test('B18: secondary survey findings can be ticked from the keyboard', async page => {
+    await page.focus('.ss-normal-btn[data-area="head"]');
+    await page.keyboard.press('Tab');
+    assert(await page.evaluate(() => document.activeElement.matches('.tag-checkbox[data-area="head"][value="Laceration"]')), 'Tab does not reach the first finding');
+    assert(await page.$eval('.tag-checkbox:focus + span', e => getComputedStyle(e).outlineStyle) !== 'none', 'no visible focus');
+    await page.keyboard.press('Space');
+    includes(await secondary(page), 'Head: Laceration', 'Space');
+    const n = await page.$$eval('.tag-checkbox', els => [els.length, els.filter(e => getComputedStyle(e).display === 'none').length]);
+    assert(n[0] === 49 && n[1] === 0, `${n[1]} of ${n[0]} findings hidden from the keyboard`);
+});
+
+await test('B19: serial observation controls have names that follow the row', async page => {
+    const check = async rows => {
+        for (let r = 1; r <= rows; r++) {
+            for (const what of ['time', 'heart rate', 'blood pressure', 'respiratory rate', 'oxygen saturation', 'oxygen', 'temperature', 'GCS', 'pupils']) {
+                assert(await page.getByLabel(`Observation ${r} ${what}`, { exact: true }).count() === 1, `no control named "Observation ${r} ${what}"`);
+            }
+            assert(await page.getByRole('button', { name: `Remove observation ${r}`, exact: true }).count() === 1, `row ${r} remove button`);
+        }
+    };
+    await page.click('#btnAddObs'); await page.click('#btnCopyLastObs'); await check(2);
+    await page.getByRole('button', { name: 'Remove observation 1' }).click(); await check(1);
+});
+
+await test('B20: keyboard focus stays in the saved-record dialogue until a choice is made', async page => {
+    await page.fill('#age', '45');
+    await page.reload();
+    await page.waitForSelector('#resume-modal', { state: 'visible' });
+    for (const key of ['Tab', 'Tab', 'Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+        await page.keyboard.press(key);
+        assert(await page.evaluate(() => document.activeElement === document.body || !!document.activeElement.closest('#resume-modal')), `${key} moved focus behind the dialogue`);
+    }
+    await page.click('#btnResumeContinue');
+    await page.focus('#age');
+    assert(await page.evaluate(() => document.activeElement.id) === 'age', 'form not usable afterwards');
+});
+
+await test('B21: activating the service worker keeps the caches of other apps', async () => {
+    const ctx = await browser.newContext({ serviceWorkers: 'allow' });
+    try {
+        await ctx.route(url => !url.href.startsWith(BASE), route => route.abort());
+        const page = await ctx.newPage();
+        await page.goto(`${BASE}/manifest.json`); // same origin, but does not register the worker itself
+        const names = await page.evaluate(async () => {
+            await caches.open('sibling-app-v1');
+            await caches.open('trauma-tool-v2.7');
+            const reg = await navigator.serviceWorker.register('/sw.js');
+            const worker = reg.installing || reg.waiting || reg.active;
+            await new Promise(r => { const check = () => worker.state === 'activated' && r(); worker.addEventListener('statechange', check); check(); });
+            return caches.keys();
+        });
+        includes(names.join(), 'sibling-app-v1', 'other app');
+        includes(names.join(), 'trauma-tool-v3.5', 'current cache');
+        excludes(names.join(), 'trauma-tool-v2.7', 'old cache of this app');
+    } finally { await ctx.close(); }
+});
+
+await test('B22: shock index colour uses the exact ratio', async page => {
+    const si = async (hr, bp) => {
+        await page.fill('#circ_hr', hr); await page.fill('#circ_bp', bp);
+        return page.$eval('#calc_results', el => { const s = [...el.querySelectorAll('span')].pop(); return `${s.textContent} ${s.getAttribute('style')}`; });
+    };
+    let r = await si('80', '115');
+    excludes(r, 'color', 'just under 0.7'); includes(r, '0.695', 'shown so the colour makes sense');
+    r = await si('200', '201');
+    includes(r, '#b45309', 'just under 1'); includes(r, '0.995', 'shown so the colour makes sense');
+    includes(await si('70', '100'), 'SI: 0.70 color:#b45309', 'exactly 0.7');
+    includes(await si('100', '100'), 'SI: 1.00 color:#dc2626', 'exactly 1');
+});
+
 await browser.close();
 server.close();
 console.log(`\n${passes} passed, ${failures} failed`);

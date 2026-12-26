@@ -1,7 +1,8 @@
 // Major Trauma Tool — Service Worker v3.5
 // Network-first: every load fetches the latest files when online and only falls back to the cache offline.
 // (The previous cache-first worker never re-fetched cached files, so installed users stayed on old versions.)
-const CACHE_NAME = 'trauma-tool-v3.5';
+const CACHE_PREFIX = 'trauma-tool-v'; // keep this prefix: activation clears old caches that start with it
+const CACHE_NAME = CACHE_PREFIX + '3.5';
 const ASSETS = [
   './',
   './index.html',
@@ -19,11 +20,12 @@ self.addEventListener('install', e => {
   self.skipWaiting();
 });
 
-// Activate: delete old caches (including the stale v2.7 cache) and take control immediately
+// Activate: delete this app's old caches (including the stale v2.7 cache) and take control immediately.
+// Other apps on the same address share this storage, so their caches must be left alone.
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith(CACHE_PREFIX) && k !== CACHE_NAME).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
